@@ -134,7 +134,12 @@ def media(op):
         if code == 0 and out == "yes":
             code, _, err = osa('tell application "%s" to %s' % (p, verb))
             return code == 0, err
-    # Si no (ej. Spotify en Chrome), usamos las teclas multimedia del sistema
+    # Spotify web / YouTube Music en el navegador: apretamos el botón del reproductor en la pestaña
+    ok, err = browser_control(op)
+    if ok or err != "sin_pestaña":
+        STATE_CACHE["t"] = 0
+        return ok, err
+    # Último recurso: teclas multimedia del sistema
     ok, err = media_key(op)
     if ok:
         STATE_CACHE["t"] = 0
@@ -520,6 +525,58 @@ def browser_script():
 
 
 BROWSER_SCRIPT = browser_script() if BROWSERS else None
+
+
+BUTTONS_JS = {
+    # Spotify web, después YouTube Music
+    "playpause": ["[data-testid=control-button-playpause]", "#play-pause-button"],
+    "next": ["[data-testid=control-button-skip-forward]", ".next-button"],
+    "previous": ["[data-testid=control-button-skip-back]", ".previous-button"],
+}
+JS_OFF_MSG = ("Para controlar Spotify en Chrome, activá en Chrome: Ver → Desarrollador → "
+              "Permitir JavaScript de eventos de Apple")
+
+
+def browser_control(op):
+    """Aprieta play/pausa/siguiente dentro de la pestaña de música, sin cambiar de ventana."""
+    if not BROWSERS:
+        return False, "sin_pestaña"
+    sels = BUTTONS_JS[op]
+    js = ("(function(){var s=%s;for(var i=0;i<s.length;i++){var b=document.querySelector(s[i]);"
+          "if(b){b.click();return 'ok';}}return 'nobtn';})()" % json.dumps(sels).replace('"', "'"))
+    cond = " or ".join('(URL of t) contains "%s"' % site for site in MUSIC_SITES)
+    parts = ['set res to "sin_pestaña"']
+    for b in BROWSERS:
+        run_js = ('do JavaScript "%s" in t' if b == "Safari" else 'execute t javascript "%s"') % js
+        parts.append(
+            'if res is "sin_pestaña" and application "%s" is running then\n'
+            ' tell application "%s"\n'
+            '  repeat with w in windows\n'
+            '   repeat with t in tabs of w\n'
+            '    if res is "sin_pestaña" and (%s) then\n'
+            '     try\n'
+            '      set res to %s\n'
+            '     on error e\n'
+            '      set res to "ERR:" & e\n'
+            '     end try\n'
+            '    end if\n'
+            '   end repeat\n'
+            '  end repeat\n'
+            ' end tell\n'
+            'end if' % (b, b, cond, run_js))
+    parts.append("return res")
+    code, out, err = osa("\n".join(parts))
+    if code != 0:
+        return False, err
+    if out == "ok":
+        return True, ""
+    if out == "sin_pestaña":
+        return False, "sin_pestaña"
+    if "JavaScript" in out or "Apple Events" in out or "Apple" in out:
+        return False, JS_OFF_MSG
+    if out == "nobtn":
+        return False, "No encontré el botón del reproductor en la pestaña"
+    return False, out.replace("ERR:", "")[:200]
 
 
 def browser_player():
