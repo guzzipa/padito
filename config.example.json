@@ -1,0 +1,517 @@
+{
+  "title": "padito",
+  "columns": 4,
+  "theme": "ios",
+  "widgets": [
+    "clock",
+    "calendar",
+    "music",
+    "pomodoro"
+  ],
+  "weather": {
+    "city": "Buenos Aires",
+    "lat": -34.6,
+    "lon": -58.38
+  },
+  "calendar": {
+    "ics_urls": [
+      "PEGÁ ACÁ TU DIRECCIÓN SECRETA EN FORMATO ICAL"
+    ],
+    "my_email": "",
+    "days": 7
+  },
+  "claude": {
+    "model": "",
+    "presets": [
+      {
+        "label": "Resumí lo que copié",
+        "icon": "📝",
+        "prompt": "Resumí en español, en 5 bullets como máximo, el siguiente texto:\n\n{clipboard}"
+      },
+      {
+        "label": "Traducí al inglés",
+        "icon": "🇬🇧",
+        "prompt": "Traducí al inglés, con tono profesional y natural. Devolvé solo la traducción:\n\n{clipboard}"
+      },
+      {
+        "label": "Mejorá este mail",
+        "icon": "✉️",
+        "prompt": "Mejorá este texto para que sea claro, cordial y conciso. Mantené el idioma original. Devolvé solo el texto final:\n\n{clipboard}"
+      },
+      {
+        "label": "Explicame esto",
+        "icon": "💡",
+        "prompt": "Explicame de forma simple y breve qué significa esto:\n\n{clipboard}"
+      },
+      {
+        "label": "Post de LinkedIn",
+        "icon": "💼",
+        "prompt": "Convertí esta idea en un post de LinkedIn en español, primera persona, tono cercano y experto, máximo 150 palabras, sin hashtags genéricos:\n\n{texto}"
+      }
+    ]
+  },
+  "clocks": [
+    {
+      "label": "NY",
+      "tz": "America/New_York"
+    },
+    {
+      "label": "Madrid",
+      "tz": "Europe/Madrid"
+    },
+    {
+      "label": "Lima",
+      "tz": "America/Lima"
+    },
+    {
+      "label": "Bogotá",
+      "tz": "America/Bogota"
+    },
+    {
+      "label": "CDMX",
+      "tz": "America/Mexico_City"
+    }
+  ],
+  "pomodoro": {
+    "work": 25,
+    "break": 5
+  },
+  "pages": [
+    {
+      "name": "Principal",
+      "buttons": [
+        {
+          "label": "Anterior",
+          "symbol": "skip_previous",
+          "icon": "⏮",
+          "action": {
+            "type": "media",
+            "op": "previous"
+          }
+        },
+        {
+          "label": "Play / Pausa",
+          "symbol": "play_pause",
+          "icon": "⏯",
+          "color": "blue",
+          "action": {
+            "type": "media",
+            "op": "playpause"
+          }
+        },
+        {
+          "label": "Siguiente",
+          "symbol": "skip_next",
+          "icon": "⏭",
+          "action": {
+            "type": "media",
+            "op": "next"
+          }
+        },
+        {
+          "label": "Mute",
+          "symbol": "volume_off",
+          "icon": "🔇",
+          "action": {
+            "type": "volume",
+            "op": "mute"
+          }
+        },
+        {
+          "label": "Vol −",
+          "symbol": "volume_down",
+          "icon": "🔉",
+          "action": {
+            "type": "volume",
+            "op": "down"
+          }
+        },
+        {
+          "label": "Vol +",
+          "symbol": "volume_up",
+          "icon": "🔊",
+          "action": {
+            "type": "volume",
+            "op": "up"
+          }
+        },
+        {
+          "label": "Micrófono",
+          "symbol": "mic_off",
+          "icon": "🎙",
+          "color": "red",
+          "action": {
+            "type": "mic"
+          }
+        },
+        {
+          "label": "Captura",
+          "symbol": "screenshot_region",
+          "icon": "📸",
+          "color": "yellow",
+          "action": {
+            "type": "screenshot",
+            "mode": "selection"
+          }
+        },
+        {
+          "label": "Spotlight",
+          "symbol": "search",
+          "icon": "🔎",
+          "action": {
+            "type": "keys",
+            "key": " ",
+            "modifiers": [
+              "cmd"
+            ]
+          }
+        },
+        {
+          "label": "Claude",
+          "icon": "✳️",
+          "color": "yellow",
+          "action": {
+            "type": "app",
+            "name": "Claude",
+            "fallback_url": "https://claude.ai/new"
+          }
+        },
+        {
+          "label": "Apagar pantalla",
+          "symbol": "bedtime",
+          "icon": "🌙",
+          "action": {
+            "type": "sleep_display"
+          }
+        },
+        {
+          "label": "Bloquear",
+          "symbol": "lock",
+          "icon": "🔒",
+          "action": {
+            "type": "keys",
+            "key": "q",
+            "modifiers": [
+              "cmd",
+              "ctrl"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Agenda",
+      "type": "agenda"
+    },
+    {
+      "name": "Claude",
+      "type": "claude"
+    },
+    {
+      "name": "Compartir",
+      "type": "clipboard"
+    },
+    {
+      "name": "Favoritas",
+      "buttons": [
+        {
+          "label": "Claude",
+          "icon": "✳️",
+          "color": "yellow",
+          "action": {
+            "type": "app",
+            "name": "Claude",
+            "fallback_url": "https://claude.ai/new"
+          }
+        },
+        {
+          "label": "Mission Ctrl",
+          "symbol": "grid_view",
+          "icon": "🪟",
+          "action": {
+            "type": "keys",
+            "key_code": 126,
+            "modifiers": [
+              "ctrl"
+            ]
+          }
+        },
+        {
+          "label": "Chrome",
+          "icon": "🌐",
+          "action": {
+            "type": "app",
+            "name": "Google Chrome"
+          }
+        },
+        {
+          "label": "Slack",
+          "icon": "💬",
+          "action": {
+            "type": "app",
+            "name": "Slack"
+          }
+        },
+        {
+          "label": "Terminal",
+          "icon": "⌨️",
+          "action": {
+            "type": "app",
+            "name": "Terminal"
+          }
+        },
+        {
+          "label": "VS Code",
+          "icon": "🧑‍💻",
+          "action": {
+            "type": "app",
+            "name": "Visual Studio Code"
+          }
+        },
+        {
+          "label": "Gmail",
+          "symbol": "mail",
+          "icon": "✉️",
+          "color": "red",
+          "action": {
+            "type": "url",
+            "url": "https://mail.google.com"
+          }
+        },
+        {
+          "label": "Calendar",
+          "symbol": "calendar_month",
+          "icon": "📅",
+          "color": "blue",
+          "action": {
+            "type": "url",
+            "url": "https://calendar.google.com"
+          }
+        },
+        {
+          "label": "Spotify",
+          "icon": "🎧",
+          "action": {
+            "type": "app",
+            "name": "Spotify"
+          }
+        }
+      ],
+      "layout": "springboard",
+      "columns": 6
+    },
+    {
+      "name": "Apps",
+      "auto_apps": true,
+      "columns": 6
+    },
+    {
+      "name": "Ventanas",
+      "columns": 4,
+      "buttons": [
+        {
+          "label": "Mitad izq.",
+          "symbol": "splitscreen_left",
+          "icon": "◧",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=left-half",
+            "background": true
+          }
+        },
+        {
+          "label": "Maximizar",
+          "symbol": "open_in_full",
+          "icon": "⬜",
+          "color": "blue",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=maximize",
+            "background": true
+          }
+        },
+        {
+          "label": "Mitad der.",
+          "symbol": "splitscreen_right",
+          "icon": "◨",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=right-half",
+            "background": true
+          }
+        },
+        {
+          "label": "Centrar",
+          "symbol": "center_focus_strong",
+          "icon": "⊡",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=center",
+            "background": true
+          }
+        },
+        {
+          "label": "⅓ izq.",
+          "symbol": "align_horizontal_left",
+          "icon": "▌",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=first-third",
+            "background": true
+          }
+        },
+        {
+          "label": "⅓ centro",
+          "symbol": "align_horizontal_center",
+          "icon": "▐▌",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=center-third",
+            "background": true
+          }
+        },
+        {
+          "label": "⅓ der.",
+          "symbol": "align_horizontal_right",
+          "icon": "▐",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=last-third",
+            "background": true
+          }
+        },
+        {
+          "label": "Restaurar",
+          "symbol": "restore_page",
+          "icon": "↩️",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=restore",
+            "background": true
+          }
+        },
+        {
+          "label": "⅔ izq.",
+          "symbol": "arrow_back",
+          "icon": "◀︎",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=first-two-thirds",
+            "background": true
+          }
+        },
+        {
+          "label": "⅔ der.",
+          "symbol": "arrow_forward",
+          "icon": "▶︎",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=last-two-thirds",
+            "background": true
+          }
+        },
+        {
+          "label": "Otra pantalla ←",
+          "symbol": "desktop_windows",
+          "icon": "⏪",
+          "color": "green",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=previous-display",
+            "background": true
+          }
+        },
+        {
+          "label": "Otra pantalla →",
+          "symbol": "desktop_windows",
+          "icon": "⏩",
+          "color": "green",
+          "action": {
+            "type": "url",
+            "url": "rectangle://execute-action?name=next-display",
+            "background": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reuniones",
+      "buttons": [
+        {
+          "label": "Meet: mic",
+          "symbol": "mic_off",
+          "icon": "🎤",
+          "color": "red",
+          "action": {
+            "type": "keys",
+            "key": "d",
+            "modifiers": [
+              "cmd"
+            ]
+          }
+        },
+        {
+          "label": "Meet: cámara",
+          "symbol": "videocam_off",
+          "icon": "📷",
+          "color": "blue",
+          "action": {
+            "type": "keys",
+            "key": "e",
+            "modifiers": [
+              "cmd"
+            ]
+          }
+        },
+        {
+          "label": "Zoom: mic",
+          "symbol": "mic_off",
+          "icon": "🎤",
+          "color": "red",
+          "action": {
+            "type": "keys",
+            "key": "a",
+            "modifiers": [
+              "cmd",
+              "shift"
+            ]
+          }
+        },
+        {
+          "label": "Zoom: cámara",
+          "symbol": "videocam_off",
+          "icon": "📷",
+          "color": "blue",
+          "action": {
+            "type": "keys",
+            "key": "v",
+            "modifiers": [
+              "cmd",
+              "shift"
+            ]
+          }
+        },
+        {
+          "label": "No molestar",
+          "symbol": "do_not_disturb_on",
+          "icon": "🔕",
+          "color": "yellow",
+          "action": {
+            "type": "shortcut",
+            "name": "No molestar"
+          }
+        },
+        {
+          "label": "Captura a portapapeles",
+          "symbol": "content_copy",
+          "icon": "📋",
+          "color": "green",
+          "action": {
+            "type": "screenshot",
+            "mode": "clipboard"
+          }
+        }
+      ]
+    }
+  ]
+}

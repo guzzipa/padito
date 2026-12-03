@@ -1,0 +1,7 @@
+# Configuración personal (puede tener tu link secreto de calendario y tu mail)
+config.json
+# Dispositivos emparejados e íconos generados
+.tokens
+.icons/
+__pycache__/
+.DS_Store

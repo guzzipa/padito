@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="padito">
+<title>padito</title>
+<style>
+/* Escrito en CSS/JS "viejo" (ES5, flexbox con prefijos) para que ande en iPads con iOS 9.3+ */
+body.ios {
+  --bg: #000; --text: #fff; --muted: rgba(235,235,245,.6); --faint: rgba(235,235,245,.3);
+  --glass: rgba(30,30,32,.62); --glass-strong: rgba(44,44,46,.82); --fill: rgba(120,120,128,.24); --fill2: rgba(120,120,128,.36);
+  --line: rgba(84,84,88,.55); --accent: #0a84ff; --accent-soft: rgba(10,132,255,.2); --on-accent: #fff;
+  --blue: #0a84ff; --red: #ff453a; --yellow: #ffd60a; --green: #30d158; --orange: #ff9f0a; --purple: #bf5af2; --teal: #64d2ff;
+  --blur: saturate(180%) blur(28px); --shadow: none;
+  --wall: radial-gradient(ellipse at 15% 10%, #2a2f6b 0%, rgba(42,47,107,0) 55%),
+          radial-gradient(ellipse at 85% 20%, #5b2a6e 0%, rgba(91,42,110,0) 50%),
+          radial-gradient(ellipse at 70% 95%, #0f5464 0%, rgba(15,84,100,0) 55%),
+          radial-gradient(ellipse at 10% 90%, #3a1f2b 0%, rgba(58,31,43,0) 50%), #07070b;
+}
+body.google {
+  --bg: #f7f5f0; --text: #1f1f1f; --muted: #5f6368; --faint: #9aa0a6;
+  --glass: #ffffff; --glass-strong: #ffffff; --fill: #f1eee8; --fill2: #e6e2da;
+  --line: #ebe7df; --accent: #1a73e8; --accent-soft: #e8f0fe; --on-accent: #fff;
+  --blue: #4285f4; --red: #ea4335; --yellow: #fbbc04; --green: #34a853; --orange: #fa7b17; --purple: #a142f4; --teal: #12b5cb;
+  --blur: none; --shadow: 0 1px 2px rgba(60,64,67,.10), 0 2px 6px 2px rgba(60,64,67,.05);
+  --wall: #f7f5f0;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, "SF Pro Display", "SF Pro Text", system-ui, Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  background: var(--wall); background-color: var(--bg); color: var(--text); -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased; letter-spacing: -.01em;
+}
+svg { fill: currentColor; display: block; }
+input, textarea { -webkit-user-select: text; user-select: text; font-family: inherit; }
+.sel { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+button { font-family: inherit; }
+
+#app { display: -webkit-box; display: -webkit-flex; display: flex; height: 100%; padding: 18px; }
+#side { width: 33%; min-width: 270px; margin-right: 18px; display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#main { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; min-width: 0; }
+
+.card { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  border-radius: 24px; padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.muted { color: var(--muted); font-size: 13px; }
+.row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
+.grow { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; }
+.wlabel { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+
+/* reloj (estilo pantalla bloqueada) */
+#clock { font-size: 72px; font-weight: 600; letter-spacing: -2px; line-height: 1; font-variant-numeric: tabular-nums; }
+body.google #clock { font-weight: 300; }
+#clock .sec { font-size: 22px; letter-spacing: 0; color: var(--muted); margin-left: 4px; font-weight: 500; }
+#date { margin-top: 6px; font-size: 17px; font-weight: 500; color: var(--muted); }
+.dots { display: none; margin-left: 8px; vertical-align: middle; }
+body.google .dots { display: inline-block; }
+.dots i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin-right: 3px; }
+.dots i:nth-child(1) { background: var(--blue); } .dots i:nth-child(2) { background: var(--red); }
+.dots i:nth-child(3) { background: var(--yellow); } .dots i:nth-child(4) { background: var(--green); }
+#date-wx svg { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; margin: 0 4px 0 12px; color: var(--yellow); }
+#date-wx.cloud svg { color: #c7c7cc; } #date-wx.rain svg { color: var(--teal); }
+#home-lbl { margin-bottom: 4px; }
+#world { display: -webkit-box; display: -webkit-flex; display: flex; margin-top: 14px; padding-top: 14px; border-top: .5px solid var(--line); }
+#world .wc { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; text-align: center; min-width: 0; }
+#world .dial { width: 46px; height: 46px; margin: 0 auto 6px; }
+#world .wl { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#world .wd { font-size: 11px; color: var(--muted); margin-top: 1px; font-variant-numeric: tabular-nums; }
+
+/* clima */
+#wx-icon { width: 46px; height: 46px; margin-right: 12px; color: var(--yellow); }
+#wx-icon.cloud { color: #c7c7cc; } #wx-icon.rain { color: var(--teal); }
+#wx-temp { font-size: 34px; font-weight: 500; }
+
+/* música */
+#np-art { width: 62px; height: 62px; border-radius: 12px; margin-right: 14px; background: var(--fill) center/cover no-repeat;
+  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; color: var(--muted); -webkit-flex-shrink: 0; flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#np-art svg { width: 28px; height: 28px; }
+#np-art.has svg { display: none; }
+#np-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#np-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.np-ctrl { margin-left: 4px; width: 44px; height: 44px; border-radius: 50%; background: transparent; color: var(--text); border: 0; padding: 8px; }
+.ccslider { position: relative; height: 46px; border-radius: 23px; background: var(--fill); overflow: hidden; margin-top: 14px; }
+.ccslider .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; border-radius: 0; }
+body.google .ccslider .fill { background: var(--accent); }
+.ccslider .vic { position: absolute; left: 14px; top: 11px; width: 24px; height: 24px; color: #8e8e93; z-index: 2; }
+.ccslider .vpct { position: absolute; right: 16px; top: 13px; font-size: 15px; font-weight: 600; color: var(--muted); z-index: 2; font-variant-numeric: tabular-nums; }
+
+.stats { display: -webkit-box; display: -webkit-flex; display: flex; }
+.stat { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; text-align: center; }
+.stat b { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; }
+.bar { height: 5px; border-radius: 3px; background: var(--fill); margin: 7px 10px 0; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--green); border-radius: 3px; }
+
+/* pomodoro */
+#pomo-ring { width: 58px; height: 58px; margin-right: 14px; -webkit-transform: rotate(-90deg); transform: rotate(-90deg); }
+#pomo-ring circle { fill: none; stroke-width: 6; stroke-linecap: round; }
+#pomo-ring .bg { stroke: var(--fill); }
+#pomo-ring .fg { stroke: var(--orange); -webkit-transition: stroke-dashoffset .5s linear; transition: stroke-dashoffset .5s linear; }
+#pomo.break #pomo-ring .fg { stroke: var(--green); }
+#pomo-time { font-size: 36px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.small-btn { border: 0; border-radius: 50%; width: 50px; height: 50px; padding: 12px; margin-left: 8px; background: var(--fill); color: var(--text); }
+#pomo-go { background: rgba(48,209,88,.22); color: var(--green); }
+#pomo.work #pomo-go, #pomo.break #pomo-go { background: rgba(255,159,10,.22); color: var(--orange); }
+
+/* barra de pestañas flotante (iPadOS 18) */
+#tabs { margin-bottom: 14px; white-space: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; text-align: center; }
+#tabs-in { display: inline-block; padding: 4px; border-radius: 999px; background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shadow); }
+.tab { display: inline-block; padding: 8px 11px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted);
+  -webkit-transition: background .25s, color .25s; transition: background .25s, color .25s; }
+.tab.on { background: rgba(255,255,255,.16); color: var(--text); font-weight: 600; }
+body.google .tab.on { background: var(--accent-soft); color: var(--accent); }
+
+/* botones estilo Centro de Control */
+#grid { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-content: flex-start; align-content: flex-start;
+  margin: -7px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.btn { position: relative; overflow: hidden; margin: 7px; border-radius: 28px; background: var(--glass); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  text-align: center; padding: 8px;
+  -webkit-transition: -webkit-transform .35s cubic-bezier(.2,.9,.3,1.25), background .2s; transition: transform .35s cubic-bezier(.2,.9,.3,1.25), background .2s; }
+.btn .ic { width: 62px; height: 62px; border-radius: 50%; background: var(--fill); display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; font-size: 34px; color: var(--text); }
+body.google .btn .ic { border-radius: 22px; background: transparent; }
+.btn .ic svg { width: 30px; height: 30px; }
+.btn .img { width: 60px; height: 60px; display: block; }
+.btn .lb { font-size: 14px; font-weight: 500; margin-top: 10px; color: var(--text); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.google .btn .lb { color: var(--muted); font-weight: 400; }
+.btn.tone-blue .ic { background: var(--blue); color: #fff; }
+.btn.tone-red .ic { background: var(--red); color: #fff; }
+.btn.tone-yellow .ic { background: var(--yellow); color: #1c1c1e; }
+.btn.tone-green .ic { background: var(--green); color: #fff; }
+.btn.tone-orange .ic { background: var(--orange); color: #fff; }
+.btn.tone-purple .ic { background: var(--purple); color: #fff; }
+body.google .btn.tone-blue .ic { background: #e8f0fe; color: var(--blue); }
+body.google .btn.tone-red .ic { background: #fce8e6; color: var(--red); }
+body.google .btn.tone-yellow .ic { background: #fef7e0; color: #e37400; }
+body.google .btn.tone-green .ic { background: #e6f4ea; color: var(--green); }
+.btn.down { -webkit-transform: scale(.9); transform: scale(.9); -webkit-transition-duration: .12s; transition-duration: .12s; }
+.btn.down .ic { background: var(--fill2); }
+.btn.err .ic { background: var(--red) !important; color: #fff !important; }
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; opacity: .28; -webkit-transform: scale(0); transform: scale(0);
+  -webkit-animation: rip .55s ease-out; animation: rip .55s ease-out; }
+@-webkit-keyframes rip { to { -webkit-transform: scale(1); opacity: 0; } }
+@keyframes rip { to { transform: scale(1); opacity: 0; } }
+.check { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; color: var(--green); opacity: 0;
+  -webkit-transition: opacity .2s; transition: opacity .2s; }
+.btn.ok .check { opacity: 1; }
+
+/* pantalla de inicio (apps) */
+#grid.sb .btn { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 4px; }
+#grid.sb .btn .ic { width: 84px; height: 84px; border-radius: 22.5%; background: linear-gradient(180deg, #8e8e93, #48484a); color: #fff;
+  box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+#grid.sb .btn .ic svg { width: 46px; height: 46px; }
+#grid.sb .btn.has-img .ic { background: transparent; box-shadow: none; }
+#grid.sb .btn .img { width: 92px; height: 92px; -webkit-filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)); filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)); }
+#grid.sb .btn .lb { font-size: 13px; margin-top: 8px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+#grid.sb .btn.tone-blue .ic { background: linear-gradient(180deg, #5ac8fa, #0a84ff); }
+#grid.sb .btn.tone-red .ic { background: linear-gradient(180deg, #ff7a6e, #ff3b30); color: #fff; }
+#grid.sb .btn.tone-yellow .ic { background: linear-gradient(180deg, #ffe066, #ff9f0a); color: #fff; }
+#grid.sb .btn.tone-green .ic { background: linear-gradient(180deg, #6ee58a, #28b04a); color: #fff; }
+#grid.sb .btn.tone-purple .ic { background: linear-gradient(180deg, #d78bff, #8e44ad); color: #fff; }
+#grid.sb .btn.down { -webkit-transform: scale(.88); transform: scale(.88); }
+#grid.sb .btn.down .ic { -webkit-filter: brightness(.7); filter: brightness(.7); }
+body.google #grid.sb .btn .lb { text-shadow: none; }
+
+/* banner de notificación (estilo iOS) */
+#toast { position: fixed; left: 50%; top: -120px; width: 440px; max-width: 92%; margin-left: -220px; z-index: 9;
+  background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  border-radius: 22px; padding: 12px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  -webkit-transition: top .45s cubic-bezier(.2,.9,.3,1.15); transition: top .45s cubic-bezier(.2,.9,.3,1.15); }
+#toast.show { top: 14px; }
+#toast .ti { width: 38px; height: 38px; border-radius: 9px; margin-right: 12px; background: linear-gradient(180deg, #3a3a3c, #1c1c1e);
+  color: #fff; padding: 8px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+#toast .tt { font-size: 15px; font-weight: 600; }
+#toast .tt span { float: right; font-weight: 400; font-size: 13px; color: var(--muted); }
+#toast .tm { font-size: 15px; margin-top: 1px; }
+#offline { position: fixed; top: 0; left: 0; right: 0; background: var(--orange); color: #000; text-align: center;
+  padding: 6px; font-size: 13px; font-weight: 600; display: none; z-index: 8; }
+
+/* emparejamiento: teclado de código como el de desbloqueo */
+#pair { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--wall); background-color: var(--bg); display: none; text-align: center; padding-top: 7%; }
+#pair .lock { width: 30px; height: 30px; margin: 0 auto 10px; }
+#pair h1 { font-weight: 500; font-size: 22px; margin: 0 0 4px; }
+#pin-dots { margin: 22px 0 28px; height: 16px; }
+#pin-dots i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--text); margin: 0 9px; }
+#pin-dots i.on { background: var(--text); }
+#pin-dots.shake { -webkit-animation: shake .4s; animation: shake .4s; }
+@-webkit-keyframes shake { 20%,60% { -webkit-transform: translateX(-12px); } 40%,80% { -webkit-transform: translateX(12px); } }
+@keyframes shake { 20%,60% { transform: translateX(-12px); } 40%,80% { transform: translateX(12px); } }
+#keypad { width: 300px; margin: 0 auto; }
+.key { display: inline-block; width: 80px; height: 80px; border-radius: 50%; margin: 9px 10px; background: rgba(255,255,255,.14);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); vertical-align: top; padding-top: 14px;
+  -webkit-transition: background .3s; transition: background .3s; }
+body.google .key { background: var(--glass); box-shadow: var(--shadow); }
+.key b { display: block; font-size: 34px; font-weight: 400; line-height: 1; }
+.key small { display: block; font-size: 10px; font-weight: 600; letter-spacing: 2px; margin-top: 3px; color: var(--muted); }
+.key.down { background: rgba(255,255,255,.5); -webkit-transition: none; transition: none; }
+.key.blank { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.key.del { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding-top: 28px; font-size: 17px; }
+#pair-err { color: var(--red); margin-top: 6px; min-height: 20px; font-size: 15px; }
+
+/* paneles: listas agrupadas de iOS */
+#panel { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: none; }
+.ptitle { font-size: 13px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); margin: 4px 4px 8px; }
+#panel .card { border-radius: 14px; padding: 6px 16px; }
+#panel .card.pad { padding: 14px 16px; }
+.section { margin-bottom: 22px; }
+.pbtn { border: 0; border-radius: 12px; padding: 12px 18px; font-size: 16px; font-weight: 600; margin: 10px 8px 0 0; background: var(--fill); color: var(--accent); }
+.pbtn.primary, .pbtn.blue { background: var(--accent); color: var(--on-accent); }
+.pbtn.tonal { background: var(--accent-soft); color: var(--accent); }
+.chip { display: inline-block; border-radius: 999px; padding: 9px 14px; margin: 0 8px 8px 0; font-size: 15px; font-weight: 500;
+  background: var(--fill); color: var(--text); }
+textarea.big { width: 100%; min-height: 120px; border-radius: 12px; border: 0; padding: 12px 2px; font-size: 19px;
+  background: transparent; color: var(--text); resize: none; }
+textarea.big:focus { outline: 0; }
+textarea.big::-webkit-input-placeholder { color: var(--faint); }
+.answer { white-space: pre-wrap; font-size: 17px; line-height: 1.5; padding: 6px 0; }
+.thinking { color: var(--muted); }
+.thinking:after { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 8px; background: var(--accent);
+  -webkit-animation: pulse 1.2s infinite; animation: pulse 1.2s infinite; }
+@-webkit-keyframes pulse { 0%,100% { opacity: .2; } 50% { opacity: 1; } }
+@keyframes pulse { 0%,100% { opacity: .2; } 50% { opacity: 1; } }
+.ev { padding: 11px 0; border-bottom: .5px solid var(--line); }
+.ev:last-child { border-bottom: 0; }
+.ev .t { width: 112px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; }
+.ev .n { font-size: 17px; }
+.ev .cbar { width: 4px; -webkit-align-self: stretch; align-self: stretch; border-radius: 2px; background: var(--blue); margin-right: 12px; }
+.ev.now .n { font-weight: 600; }
+.ev.past { opacity: .4; }
+.join { border: 0; border-radius: 999px; padding: 8px 16px; font-size: 15px; font-weight: 600; background: var(--green); color: #fff; margin-left: 10px; }
+body.google .join { background: var(--accent); }
+#cal-next { font-size: 19px; font-weight: 600; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cal-when { margin-top: 3px; font-size: 14px; }
+#cal-more { margin-top: 10px; font-size: 14px; border-top: .5px solid var(--line); padding-top: 8px; }
+#cal-more:empty { display: none; }
+#cal-more div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 0; }
+#cal-more div i { display: inline-block; width: 4px; height: 12px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+.soon #cal-when { color: var(--red); font-weight: 600; }
+#cal-prog { height: 5px; border-radius: 3px; background: var(--fill); margin-top: 10px; overflow: hidden; display: none; }
+#cal-prog i { display: block; height: 100%; background: var(--green); }
+.clipimg { max-width: 100%; border-radius: 12px; margin: 10px 0; -webkit-touch-callout: default; }
+
+@media (orientation: portrait) {
+  #app { -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; }
+  #side { width: auto; margin-right: 0; -webkit-box-orient: horizontal; -webkit-flex-direction: row; flex-direction: row;
+    -webkit-flex-wrap: wrap; flex-wrap: wrap; overflow: visible; -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; }
+  #side .card { width: 49%; }
+  #clock { font-size: 50px; }
+  #wx, #stats-card { display: none !important; }
+}
+</style>
+<script src="/static/symbols.js"></script>
+</head>
+<body class="ios">
+<div id="offline">Sin conexión con la Mac. Reintentando…</div>
+
+<div id="app">
+  <div id="side">
+    <div class="card">
+      <div class="wlabel" id="home-lbl">Buenos Aires</div>
+      <div id="clock">--:--</div>
+      <div id="date" class="muted"><span id="date-t"></span><span id="date-wx"></span><span class="dots"><i></i><i></i><i></i><i></i></span></div>
+      <div id="world"></div>
+    </div>
+    <div class="card" id="cal" style="display:none">
+      <div class="row">
+        <div class="grow" style="min-width:0">
+          <div class="wlabel" id="cal-lbl">Próxima reunión</div>
+          <div id="cal-next">—</div>
+          <div id="cal-when" class="muted"></div>
+        </div>
+        <button class="join" id="cal-join" style="display:none">Unirme</button>
+      </div>
+      <div id="cal-prog"><i></i></div>
+      <div id="cal-more" class="muted"></div>
+    </div>
+    <div class="card row" id="wx" style="display:none">
+      <div id="wx-icon"></div>
+      <div class="grow">
+        <div id="wx-temp">--°</div>
+        <div id="wx-sub" class="muted"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div id="np-art"></div>
+        <div class="grow" style="min-width:0">
+          <div class="muted" id="np-app">Música</div>
+          <div id="np-title">Nada sonando</div>
+          <div id="np-artist" class="muted"></div>
+        </div>
+        <button class="np-ctrl" id="np-pp"></button>
+      </div>
+      <div class="ccslider" id="vol"><div class="fill" id="vol-fill"></div><div class="vic" id="vol-ic"></div><div class="vpct" id="vol-pct"></div></div>
+    </div>
+    <div class="card stats" id="stats-card" style="display:none">
+      <div class="stat"><span class="muted">CPU</span><b id="st-cpu">–</b><div class="bar"><i id="br-cpu"></i></div></div>
+      <div class="stat"><span class="muted">Batería</span><b id="st-bat">–</b><div class="bar"><i id="br-bat"></i></div></div>
+      <div class="stat"><span class="muted">Disco libre</span><b id="st-disk">–</b><div class="bar"><i id="br-disk" style="background:var(--blue)"></i></div></div>
+      <div class="stat"><span class="muted">Micrófono</span><b id="st-mic">–</b></div>
+    </div>
+    <div class="card row" id="pomo">
+      <svg id="pomo-ring" viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="27"/><circle class="fg" id="pomo-fg" cx="32" cy="32" r="27" stroke-dasharray="169.6" stroke-dashoffset="0"/></svg>
+      <div class="grow">
+        <div class="wlabel" id="pomo-lbl">Pomodoro</div>
+        <div id="pomo-time">25:00</div>
+      </div>
+      <button class="small-btn" id="pomo-go"></button>
+      <button class="small-btn" id="pomo-reset"></button>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="tabs"><div id="tabs-in"></div></div>
+    <div id="grid"></div>
+    <div id="panel"></div>
+  </div>
+</div>
+
+<div id="pair">
+  <div class="lock" id="pair-lock"></div>
+  <h1>Ingresá el código de padito</h1>
+  <div class="muted" style="font-size:15px">Lo ves en la terminal de tu Mac</div>
+  <div id="pin-dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="keypad"></div>
+  <div id="pair-err"></div>
+</div>
+
+<div id="toast"><div class="row"><div class="ti" id="toast-i"></div><div class="grow" style="min-width:0">
+  <div class="tt">padito<span>ahora</span></div><div class="tm" id="toast-m"></div></div></div></div>
+
+<script>
+(function () {
+  "use strict";
+  var TOKEN_KEY = "padito_token";
+  var PAGE_KEY = "padito_page";
+  var token = null;
+  try { token = localStorage.getItem(TOKEN_KEY); } catch (e) {}
+  var cfg = null, page = 0, clocks = [];
+
+  function $(id) { return document.getElementById(id); }
+  var S = window.SYMBOLS || {};
+  function sym(name) {
+    var p = S[name];
+    if (!p) return "";
+    var d = "";
+    for (var i = 0; i < p.length; i++) d += '<path d="' + p[i] + '"/>';
+    return '<svg viewBox="0 -960 960 960" xmlns="http://www.w3.org/2000/svg">' + d + "</svg>";
+  }
+  var PALETTE = ["#0a84ff", "#ff9f0a", "#bf5af2", "#30d158"], palI = 0;
+
+  // ---------- tema: google (claro), night (oscuro) o auto (claro de 7 a 19 h)
+  function applyTheme() {
+    var t = (cfg && cfg.theme) || "ios";
+    if (t === "light") t = "google";
+    if (t === "dark" || t === "night") t = "ios";
+    if (t === "auto") { var hr = new Date().getHours(); t = hr >= 7 && hr < 19 ? "google" : "ios"; }
+    if (document.body.className !== t) document.body.className = t;
+  }
+
+  function api(method, path, data, cb) {
+    var x = new XMLHttpRequest();
+    x.open(method, path, true);
+    if (token) x.setRequestHeader("X-Token", token);
+    if (data) x.setRequestHeader("Content-Type", "application/json");
+    x.timeout = path === "/api/claude" ? 320000 : 15000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      var j = null;
+      try { j = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status === 401) { showPair(); return; }
+      $("offline").style.display = x.status === 0 ? "block" : "none";
+      if (cb) cb(x.status, j);
+    };
+    x.send(data ? JSON.stringify(data) : null);
+  }
+
+  function toast(msg) {
+    var t = $("toast");
+    $("toast-i").innerHTML = sym("desktop_windows");
+    $("toast-m").textContent = msg; t.className = "show";
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.className = ""; }, 3200);
+  }
+
+  // ---------- emparejamiento
+  function showPair() {
+    buildKeypad(); pinBuf = ""; drawDots();
+    $("pair").style.display = "block";
+    $("app").style.display = "none";
+  }
+  var pinBuf = "";
+  var LETTERS = ["", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"];
+  function drawDots() {
+    var ds = $("pin-dots").getElementsByTagName("i");
+    for (var i = 0; i < ds.length; i++) ds[i].className = i < pinBuf.length ? "on" : "";
+  }
+  function buildKeypad() {
+    var keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"], html = "";
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (k === "") html += '<div class="key blank"></div>';
+      else if (k === "del") html += '<div class="key del" data-k="del">Borrar</div>';
+      else html += '<div class="key" data-k="' + k + '"><b>' + k + "</b><small>" + LETTERS[+k] + "&nbsp;</small></div>";
+    }
+    $("keypad").innerHTML = html;
+    $("pair-lock").innerHTML = sym("lock");
+    var ks = $("keypad").childNodes;
+    for (var j = 0; j < ks.length; j++) (function (el) {
+      var k = el.getAttribute && el.getAttribute("data-k");
+      if (!k) return;
+      var go = function (e) {
+        e.preventDefault();
+        el.className += " down"; setTimeout(function () { el.className = el.className.replace(" down", ""); }, 150);
+        if (k === "del") pinBuf = pinBuf.slice(0, -1);
+        else if (pinBuf.length < 6) pinBuf += k;
+        drawDots();
+        if (pinBuf.length === 6) setTimeout(tryPair, 150);
+      };
+      el.addEventListener("touchstart", go, false);
+      el.addEventListener("mousedown", go, false);
+    })(ks[j]);
+  }
+  function tryPair() {
+    var pin = pinBuf;
+    api("POST", "/api/pair", { pin: pin }, function (st, j) {
+      if (st === 200 && j && j.token) {
+        token = j.token;
+        try { localStorage.setItem(TOKEN_KEY, token); } catch (e) {}
+        $("pair").style.display = "none";
+        $("app").style.display = "";
+        boot();
+      } else {
+        $("pair-err").textContent = (j && j.error) || "No se pudo emparejar";
+        $("pin-dots").className = "shake";
+        setTimeout(function () { $("pin-dots").className = ""; pinBuf = ""; drawDots(); }, 450);
+      }
+    });
+  };
+
+  // ---------- botones
+  function renderTabs() {
+    var tabs = $("tabs-in"); tabs.innerHTML = "";
+    if (cfg.pages.length < 2) { $("tabs").style.display = "none"; return; }
+    for (var i = 0; i < cfg.pages.length; i++) {
+      var t = document.createElement("div");
+      t.className = "tab" + (i === page ? " on" : "");
+      t.textContent = cfg.pages[i].name;
+      t.setAttribute("data-i", i);
+      t.onclick = function () {
+        page = parseInt(this.getAttribute("data-i"), 10);
+        try { localStorage.setItem(PAGE_KEY, page); } catch (e) {}
+        renderTabs(); renderPage();
+      };
+      tabs.appendChild(t);
+    }
+  }
+
+  function renderGrid() {
+    var grid = $("grid"); grid.innerHTML = "";
+    var sb = cfg.pages[page].layout === "springboard";
+    grid.className = sb ? "sb" : "";
+    var cols = cfg.pages[page].columns || cfg.columns || 4;
+    var pct = (100 / cols);
+    var btns = cfg.pages[page].buttons;
+    var rows = Math.min(Math.max(3, Math.ceil(btns.length / cols)), 5);
+    var h = sb ? 150 : Math.max(100, Math.floor((grid.clientHeight - 14) / rows) - 14);
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var el = document.createElement("div");
+      el.className = "btn";
+      el.style.width = "calc(" + pct + "% - 14px)";
+      el.style.height = h + "px";
+      if (b.color && b.color.charAt(0) !== "#") el.className = "btn tone-" + b.color;
+      el.setAttribute("data-base", el.className);
+      el.innerHTML = '<div class="ic"></div><div class="lb"></div><div class="check">' + sym("check_circle") + "</div>";
+      if (b.symbol && S[b.symbol]) {
+        el.firstChild.innerHTML = sym(b.symbol);
+      } else if (b.image) {
+        el.className += " has-img"; el.setAttribute("data-base", el.className);
+        var img = document.createElement("img");
+        img.src = b.image + "?t=" + encodeURIComponent(token);
+        img.className = "img";
+        el.firstChild.style.background = "transparent";
+        el.firstChild.appendChild(img);
+      } else {
+        el.firstChild.textContent = b.icon || "•";
+      }
+      el.childNodes[1].textContent = b.label || "";
+      el.setAttribute("data-i", i);
+      bindPress(el);
+      grid.appendChild(el);
+    }
+  }
+
+  function bindPress(el) {
+    var base = function () { return el.getAttribute("data-base") || "btn"; };
+    var down = function (e) {
+      e.preventDefault();
+      el.className = base() + " down";
+      var r = el.getBoundingClientRect(), t = e.touches ? e.touches[0] : e;
+      var size = Math.max(r.width, r.height) * 2.2;
+      if (document.body.className !== "google") return;
+      var rp = document.createElement("span");
+      rp.className = "ripple";
+      rp.style.width = rp.style.height = size + "px";
+      rp.style.left = (t.clientX - r.left - size / 2) + "px";
+      rp.style.top = (t.clientY - r.top - size / 2) + "px";
+      rp.style.background = PALETTE[palI++ % 4];
+      el.appendChild(rp);
+      setTimeout(function () { if (rp.parentNode) rp.parentNode.removeChild(rp); }, 600);
+    };
+    var up = function (e) {
+      e.preventDefault();
+      if (el.className.indexOf("down") < 0) return;
+      el.className = base();
+      press(el, parseInt(el.getAttribute("data-i"), 10));
+    };
+    el.addEventListener("touchstart", down, false);
+    el.addEventListener("touchend", up, false);
+    el.addEventListener("touchcancel", function () { el.className = base(); }, false);
+    el.addEventListener("mousedown", down, false);
+    el.addEventListener("mouseup", up, false);
+  }
+
+  function press(el, i) {
+    api("POST", "/api/press", { page: page, index: i }, function (st, j) {
+      var ok = st === 200 && j && j.ok, base = el.getAttribute("data-base") || "btn";
+      el.className = base + " " + (ok ? "ok" : "err");
+      setTimeout(function () { el.className = base; }, 700);
+      if (!ok) toast((j && j.error) || "Falló la acción");
+      setTimeout(pollState, 400);
+    });
+  }
+
+
+  // ---------- páginas especiales
+  function pageType() { return (cfg.pages[page] && cfg.pages[page].type) || "buttons"; }
+  function renderPage() {
+    var t = pageType();
+    $("grid").style.display = t === "buttons" ? "" : "none";
+    $("panel").style.display = t === "buttons" ? "none" : "block";
+    if (t === "buttons") renderGrid();
+    else if (t === "agenda") renderAgenda();
+    else if (t === "claude") renderClaude();
+    else if (t === "clipboard") renderClipboard();
+  }
+  function h(html) { $("panel").innerHTML = html; }
+  function copyHere(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.top = "-1000px";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch (e) {}
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    toast(ok ? "Copiado en el iPad" : "No pude copiar: mantené apretado el texto y elegí Copiar");
+  }
+  function sendToMac(text, cb) {
+    api("POST", "/api/clipboard", { text: text }, function (st, j) {
+      if (st === 200 && j && j.ok) toast("Listo: está en el portapapeles de la Mac ✓");
+      else toast((j && j.error) || "No pude mandarlo");
+      if (cb) cb();
+    });
+  }
+
+  // ---------- calendario
+  var calEvents = [], calErr = null;
+  function hm(ts) { var d = new Date(ts * 1000); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function dayKey(ts) { var d = new Date(ts * 1000); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
+  function dayLabel(ts) {
+    var d = new Date(ts * 1000), now = new Date();
+    var tom = new Date(now.getTime() + 86400000);
+    if (dayKey(ts) === dayKey(now.getTime() / 1000)) return "Hoy";
+    if (dayKey(ts) === dayKey(tom.getTime() / 1000)) return "Mañana";
+    return DAYS[d.getDay()] + " " + d.getDate();
+  }
+  function inMin(ts) {
+    var m = Math.round((ts * 1000 - Date.now()) / 60000);
+    if (m < 60) return "en " + m + " min";
+    var hh = Math.floor(m / 60), mm = m % 60;
+    return "en " + hh + " h" + (mm ? " " + mm + " min" : "");
+  }
+  function pollCal() {
+    api("GET", "/api/calendar", null, function (st, j) {
+      if (st !== 200 || !j) return;
+      calEvents = j.events || []; calErr = j.error;
+      drawCal();
+      if (pageType() === "agenda") renderAgenda();
+    });
+  }
+  function joinEv(id) {
+    api("POST", "/api/join", { id: id }, function (st, j) {
+      toast(st === 200 && j && j.ok ? "Abriendo la reunión en la Mac…" : ((j && j.error) || "No pude abrirla"));
+    });
+  }
+  function drawCal() {
+    var box = $("cal"); box.style.display = "";
+    var now = Date.now() / 1000, cur = null, nexts = [];
+    for (var i = 0; i < calEvents.length; i++) {
+      var e = calEvents[i];
+      if (e.allday || e.end <= now) continue;
+      if (dayKey(e.start) !== dayKey(now) && e.start > now) { if (!cur && !nexts.length) nexts.push(e); continue; }
+      if (!cur) cur = e; else if (nexts.length < 3) nexts.push(e);
+    }
+    if (!cur && nexts.length) cur = nexts.shift();
+    if (!cur) {
+      $("cal-lbl").textContent = "Agenda";
+      $("cal-next").textContent = calErr ? "⚠️ " + calErr : "No tenés más reuniones hoy 🎉";
+      $("cal-when").textContent = ""; $("cal-join").style.display = "none"; $("cal-more").innerHTML = "";
+      $("cal-prog").style.display = "none";
+      box.className = "card";
+      return;
+    }
+    var live = cur.start <= now;
+    $("cal-lbl").textContent = live ? "Ahora" : "Próxima reunión";
+    $("cal-next").textContent = cur.title;
+    $("cal-when").textContent = (dayKey(cur.start) === dayKey(now) ? "" : dayLabel(cur.start) + " · ") +
+      hm(cur.start) + "–" + hm(cur.end) + (live ? " · termina " + inMin(cur.end).replace("en ", "en ") : " · " + inMin(cur.start));
+    box.className = "card" + (!live && cur.start - now < 600 ? " soon" : "");
+    $("cal-prog").style.display = live ? "block" : "none";
+    if (live) $("cal-prog").firstChild.style.width = Math.min(100, 100 * (now - cur.start) / (cur.end - cur.start)) + "%";
+    var jb = $("cal-join");
+    jb.style.display = cur.link ? "" : "none";
+    jb.onclick = function () { joinEv(cur.id); };
+    var more = [];
+    for (var k = 0; k < nexts.length; k++) {
+      if (dayKey(nexts[k].start) !== dayKey(now)) continue;
+      more.push('<div><i style="background:' + PALETTE[(k + 1) % 4] + '"></i>' + hm(nexts[k].start) + " · " + esc(nexts[k].title) + "</div>");
+    }
+    $("cal-more").innerHTML = more.join("");
+  }
+  function renderAgenda() {
+    if (!cfg.calendar_on) {
+      h('<div class="section"><div class="ptitle">Agenda</div><div class="card pad"><div class="answer">Para ver tu Google Calendar:\n\n' +
+        '1. En la compu, abrí calendar.google.com → ⚙️ Configuración.\n' +
+        '2. A la izquierda, elegí tu calendario → "Integrar el calendario".\n' +
+        '3. Copiá la "Dirección secreta en formato iCal".\n' +
+        '4. Pegala en config.json, en "calendar" → "ics_urls", y recargá esta página.\n\n' +
+        'Podés poner varios calendarios (personal, trabajo…) separados por coma.</div></div></div>');
+      return;
+    }
+    var now = Date.now() / 1000, html = "", lastDay = "";
+    if (calErr) html += '<div class="card">⚠️ ' + esc(calErr) + '</div>';
+    for (var i = 0; i < calEvents.length; i++) {
+      var e = calEvents[i];
+      if (e.end <= now - 3600 && !e.allday) continue;
+      var dk = dayKey(e.start);
+      if (dk !== lastDay) {
+        if (lastDay) html += "</div></div>";
+        html += '<div class="section"><div class="ptitle">' + dayLabel(e.start) + '</div><div class="card">';
+        lastDay = dk;
+      }
+      var cls = "ev row" + (e.allday ? "" : (e.end <= now ? " past" : (e.start <= now ? " now" : "")));
+      html += '<div class="' + cls + '"><div class="cbar" style="background:' + PALETTE[i % 4] + '"></div><div class="t">' + (e.allday ? "Todo el día" : hm(e.start) + "–" + hm(e.end)) +
+        '</div><div class="grow" style="min-width:0"><div class="n">' + esc(e.title) + "</div>" +
+        (e.location && e.location.indexOf("http") !== 0 ? '<div class="muted">' + esc(e.location) + "</div>" : "") +
+        "</div>" + (e.link && e.end > now ? '<button class="join" data-id="' + e.id + '">Unirme</button>' : "") + "</div>";
+    }
+    if (lastDay) html += "</div></div>";
+    if (!html) html = '<div class="card">No tenés eventos en los próximos días 🎉</div>';
+    h(html);
+    var bs = $("panel").getElementsByTagName("button");
+    for (var b = 0; b < bs.length; b++) bs[b].onclick = function () { joinEv(this.getAttribute("data-id")); };
+  }
+
+  // ---------- Claude rápido
+  var lastAnswer = "", lastPrompt = "";
+  function renderClaude() {
+    var chips = "";
+    var ps = cfg.claude_presets || [];
+    for (var i = 0; i < ps.length; i++)
+      chips += '<span class="chip" data-p="' + i + '">' + esc(ps[i].icon + " " + ps[i].label) + "</span>";
+    h('<div class="section"><div class="ptitle">Preguntale a Claude</div><div class="card pad">' +
+      '<textarea class="big" id="cq" placeholder="Escribí o tocá el micrófono del teclado para dictar…"></textarea>' +
+      '<div><button class="pbtn primary" id="cask">Preguntar acá</button>' +
+      '<button class="pbtn tonal" id="cweb">Abrir en la Mac</button></div></div></div>' +
+      (chips ? '<div class="section"><div class="ptitle">Atajos · usan lo que copiaste en la Mac</div><div class="card pad">' + chips + "</div></div>" : "") +
+      '<div class="section" id="cans-card" style="display:none"><div class="ptitle">Respuesta</div><div class="card pad">' +
+      '<div class="answer sel" id="cans"></div><div id="cans-btns">' +
+      '<button class="pbtn blue" id="c2mac">Copiar a la Mac</button><button class="pbtn tonal" id="c2ipad">Copiar acá</button>' +
+      '<button class="pbtn" id="cclr">Limpiar</button></div></div></div>');
+    $("cq").value = lastPrompt;
+    if (lastAnswer) showAnswer(lastAnswer);
+    $("cask").onclick = function () { askClaude(null, "ipad"); };
+    $("cweb").onclick = function () { askClaude(null, "mac"); };
+    var cs = $("panel").getElementsByTagName("span");
+    for (var c = 0; c < cs.length; c++) cs[c].onclick = function () { askClaude(parseInt(this.getAttribute("data-p"), 10), "ipad"); };
+    $("c2mac").onclick = function () { sendToMac(lastAnswer); };
+    $("c2ipad").onclick = function () { copyHere(lastAnswer); };
+    $("cclr").onclick = function () { lastAnswer = ""; lastPrompt = ""; $("cq").value = ""; $("cans-card").style.display = "none"; };
+  }
+  function showAnswer(text, thinking) {
+    $("cans-card").style.display = "";
+    $("cans").className = "answer sel" + (thinking ? " thinking" : "");
+    $("cans").textContent = text;
+    $("cans-btns").style.display = thinking ? "none" : "";
+  }
+  var asking = false;
+  function askClaude(preset, where) {
+    if (asking) return;
+    var q = $("cq").value; lastPrompt = q;
+    if (where === "ipad") { asking = true; showAnswer("Pensando…", true); }
+    api("POST", "/api/claude", { prompt: q, preset: preset, where: where }, function (st, j) {
+      asking = false;
+      if (where === "mac") { toast(st === 200 && j && j.ok ? "Abrí Claude en la Mac con tu pregunta" : ((j && j.error) || "No pude abrirlo")); return; }
+      if (st === 200 && j && j.ok) { lastAnswer = j.answer; if (pageType() === "claude") showAnswer(j.answer); }
+      else { lastAnswer = ""; if (pageType() === "claude") showAnswer("⚠️ " + ((j && j.error) || "Falló la consulta")); $("cans-btns").style.display = "none"; }
+    });
+  }
+
+  // ---------- portapapeles
+  function renderClipboard() {
+    h('<div class="section"><div class="ptitle">Del iPad a la Mac</div><div class="card pad">' +
+      '<textarea class="big" id="clip-out" placeholder="Pegá o escribí algo acá…"></textarea>' +
+      '<div><button class="pbtn blue" id="clip-send">Mandar a la Mac</button>' +
+      '<button class="pbtn tonal" id="clip-photo">Mandar foto o archivo</button>' +
+      '<input type="file" id="clip-file" style="display:none"></div>' +
+      '<div class="muted" id="clip-up" style="margin-top:8px"></div></div></div>' +
+      '<div class="section"><div class="ptitle">De la Mac al iPad</div><div class="card pad">' +
+      '<button class="pbtn tonal" id="clip-get" style="margin-top:0">Traer lo que copié en la Mac</button>' +
+      '<div class="answer sel" id="clip-in" style="margin-top:12px"></div>' +
+      '<div id="clip-in-btns" style="display:none"><button class="pbtn blue" id="clip-copy">Copiar acá</button></div>' +
+      '<div id="clip-img"></div></div></div>');
+    $("clip-send").onclick = function () {
+      var t = $("clip-out").value;
+      if (!t) { toast("No hay nada para mandar"); return; }
+      sendToMac(t, function () { $("clip-out").value = ""; });
+    };
+    $("clip-photo").onclick = function () { $("clip-file").click(); };
+    $("clip-file").onchange = function () {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      $("clip-up").textContent = "Subiendo " + f.name + "…";
+      var x = new XMLHttpRequest();
+      x.open("POST", "/api/upload", true);
+      x.setRequestHeader("X-Token", token);
+      x.setRequestHeader("X-Filename", f.name || "foto.jpg");
+      x.upload.onprogress = function (ev) {
+        if (ev.lengthComputable) $("clip-up").textContent = "Subiendo… " + Math.round(100 * ev.loaded / ev.total) + "%";
+      };
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+        $("clip-up").textContent = x.status === 200 && j && j.ok
+          ? "✓ Guardado en " + j.path + (/\.(jpe?g|png)$/i.test(j.path) ? " (y quedó en el portapapeles)" : "")
+          : "⚠️ " + ((j && j.error) || "No se pudo subir");
+      };
+      x.send(f);
+      this.value = "";
+    };
+    var macText = "";
+    $("clip-get").onclick = function () {
+      $("clip-in").textContent = "Trayendo…";
+      api("GET", "/api/clipboard", null, function (st, j) {
+        if (st !== 200 || !j) { $("clip-in").textContent = "⚠️ No pude leer el portapapeles"; return; }
+        macText = j.text || "";
+        $("clip-in").textContent = macText || (j.image ? "" : "(El portapapeles de la Mac está vacío)");
+        $("clip-in-btns").style.display = macText ? "" : "none";
+        $("clip-img").innerHTML = j.image ? '<img class="clipimg" src="/api/clipboard.png?t=' +
+          encodeURIComponent(token) + "&r=" + Date.now() + '"><div class="muted">Mantené apretada la imagen para guardarla o copiarla</div>' : "";
+      });
+    };
+    $("clip-copy").onclick = function () { copyHere(macText); };
+  }
+
+  // ---------- reloj
+  var DAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+  var MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+                "septiembre", "octubre", "noviembre", "diciembre"];
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function tick() {
+    var d = new Date();
+    $("clock").innerHTML = pad(d.getHours()) + ":" + pad(d.getMinutes()) + '<span class="sec">' + pad(d.getSeconds()) + "</span>";
+    $("date-t").textContent = DAYS[d.getDay()] + " " + d.getDate() + " de " + MONTHS[d.getMonth()];
+    if (d.getSeconds() === 0) applyTheme();
+    if (d.getMinutes() === lastWorldMin && clocks.length === lastWorldN) return;
+    lastWorldMin = d.getMinutes(); lastWorldN = clocks.length;
+    var utc = d.getTime() + d.getTimezoneOffset() * 60000, parts = [];
+    for (var i = 0; i < clocks.length; i++) {
+      var w = new Date(utc + clocks[i].offset * 60000);
+      var diff = Math.round((clocks[i].offset + d.getTimezoneOffset()) / 60);
+      var dayShift = w.getDate() !== d.getDate() ? (w.getTime() > d.getTime() ? " · mañana" : " · ayer") : "";
+      parts.push('<div class="wc">' + dial(w.getHours(), w.getMinutes()) + '<div class="wl">' + esc(clocks[i].label) +
+        '</div><div class="wd">' + (diff === 0 ? "misma hora" : (diff > 0 ? "+" : "−") + Math.abs(diff) + " h") +
+        (dayShift ? (dayShift.indexOf("mañana") >= 0 ? " · mañ." : " · ayer") : "") + "</div></div>");
+    }
+    $("world").innerHTML = parts.join("");
+    $("world").style.display = parts.length ? "" : "none";
+  }
+  var lastWorldMin = -1, lastWorldN = -1;
+  // reloj analógico estilo widget "Reloj mundial" de iOS: esfera blanca de día, negra de noche
+  function dial(hh, mm) {
+    var day = hh >= 6 && hh < 18;
+    var face = day ? "#ffffff" : "#1c1c1e", ink = day ? "#000000" : "#ffffff";
+    var ha = (hh % 12 + mm / 60) * 30, ma = mm * 6, ticks = "";
+    for (var i = 0; i < 12; i++) {
+      var a = i * Math.PI / 6, r1 = i % 3 === 0 ? 36 : 39, r2 = 43;
+      ticks += '<line x1="' + (50 + r1 * Math.sin(a)).toFixed(1) + '" y1="' + (50 - r1 * Math.cos(a)).toFixed(1) +
+        '" x2="' + (50 + r2 * Math.sin(a)).toFixed(1) + '" y2="' + (50 - r2 * Math.cos(a)).toFixed(1) +
+        '" stroke="' + ink + '" stroke-opacity="' + (i % 3 === 0 ? ".9" : ".35") + '" stroke-width="' + (i % 3 === 0 ? 3 : 2) + '" stroke-linecap="round"/>';
+    }
+    return '<svg class="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="' + face + '"' +
+      (day ? "" : ' stroke="rgba(255,255,255,.18)" stroke-width="1.5"') + "/>" + ticks +
+      '<line x1="50" y1="50" x2="50" y2="25" stroke="' + ink + '" stroke-width="6" stroke-linecap="round" transform="rotate(' + ha + ' 50 50)"/>' +
+      '<line x1="50" y1="50" x2="50" y2="12" stroke="' + ink + '" stroke-width="4" stroke-linecap="round" transform="rotate(' + ma + ' 50 50)"/>' +
+      '<circle cx="50" cy="50" r="5" fill="#ff9f0a"/><circle cx="50" cy="50" r="2" fill="' + face + '"/></svg>';
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // ---------- estado de la Mac
+  var sliding = false;
+  function pollState() {
+    api("GET", "/api/state", null, function (st, s) {
+      if (st !== 200 || !s) return;
+      var art = $("np-art"), playing = s.player && s.player.state === "playing";
+      if (s.player) {
+        $("np-app").textContent = s.player.app + (playing ? " · sonando" : " · en pausa");
+        $("np-title").textContent = s.player.track;
+        $("np-artist").textContent = s.player.artist;
+      } else {
+        $("np-app").textContent = "Música";
+        $("np-title").textContent = "Nada sonando";
+        $("np-artist").textContent = "";
+      }
+      var url = s.player && s.player.art ? s.player.art : "";
+      if (art.getAttribute("data-u") !== url) {
+        art.setAttribute("data-u", url);
+        art.style.backgroundImage = url ? "url(" + url + ")" : "";
+        art.className = url ? "has" : "";
+      }
+      $("np-pp").innerHTML = sym(playing ? "pause" : "play_arrow");
+      if (s.volume !== null && !sliding) drawVol(s.muted ? 0 : s.volume, s.muted);
+      $("st-cpu").textContent = s.cpu === null ? "–" : s.cpu + "%";
+      $("br-cpu").style.width = (s.cpu || 0) + "%";
+      $("br-cpu").style.background = s.cpu > 80 ? "var(--red)" : (s.cpu > 50 ? "var(--yellow)" : "var(--green)");
+      $("st-bat").textContent = s.battery === null ? "—" : s.battery + "%";
+      $("br-bat").style.width = (s.battery === null ? 100 : s.battery) + "%";
+      $("br-bat").style.background = s.battery !== null && s.battery < 20 ? "var(--red)" : "var(--green)";
+      $("st-disk").textContent = s.disk_free_gb + " GB";
+      $("br-disk").style.width = (s.disk_pct_free || 0) + "%";
+      $("st-mic").innerHTML = s.mic === null ? "–" : (s.mic === 0 ? '<span style="color:var(--red)">off</span>' : "on");
+      clocks = s.clocks || [];
+      if (!lastWorldN || lastWorldN < 0) tick();
+    });
+  }
+  // slider de volumen estilo Centro de Control
+  var vol = $("vol"), volTimer = null, volVal = 50;
+  function drawVol(v, muted) {
+    volVal = v;
+    $("vol-fill").style.width = v + "%";
+    $("vol-pct").textContent = muted ? "Mute" : v + "%";
+    $("vol-ic").innerHTML = sym(muted || v === 0 ? "volume_off" : (v < 40 ? "volume_down" : "volume_up"));
+  }
+  function volFromTouch(e) {
+    var r = vol.getBoundingClientRect(), t = e.touches ? e.touches[0] : e;
+    var v = Math.round(100 * (t.clientX - r.left) / r.width);
+    drawVol(Math.max(0, Math.min(100, v)));
+    clearTimeout(volTimer);
+    volTimer = setTimeout(function () { api("POST", "/api/volume", { value: volVal }); }, 90);
+  }
+  var volDrag = false;
+  vol.addEventListener("touchstart", function (e) { e.preventDefault(); sliding = true; volDrag = true; volFromTouch(e); }, false);
+  vol.addEventListener("touchmove", function (e) { e.preventDefault(); if (volDrag) volFromTouch(e); }, false);
+  vol.addEventListener("mousedown", function (e) { sliding = true; volDrag = true; volFromTouch(e); }, false);
+  document.addEventListener("mousemove", function (e) { if (volDrag) volFromTouch(e); }, false);
+  var volEnd = function () { if (!volDrag) return; volDrag = false; setTimeout(function () { sliding = false; }, 1200); };
+  vol.addEventListener("touchend", volEnd, false);
+  document.addEventListener("mouseup", volEnd, false);
+
+  // ---------- clima
+  var WX = { 0: "sunny", 1: "partly_cloudy_day", 2: "partly_cloudy_day", 3: "cloud", 45: "foggy", 48: "foggy",
+    51: "rainy", 53: "rainy", 55: "rainy", 61: "rainy", 63: "rainy", 65: "rainy", 71: "ac_unit", 73: "ac_unit", 75: "ac_unit",
+    80: "rainy", 81: "rainy", 82: "thunderstorm", 95: "thunderstorm", 96: "thunderstorm", 99: "thunderstorm" };
+  function pollWeather() {
+    api("GET", "/api/weather", null, function (st, w) {
+      if (st !== 200 || !w) return;
+      var wn = WX[w.code] || "partly_cloudy_day";
+      $("date-wx").innerHTML = sym(wn) + w.temp + "°";
+      $("date-wx").className = /cloud|foggy/.test(wn) ? "cloud" : (/rain|thunder|ac_unit/.test(wn) ? "rain" : "");
+      $("date-wx").title = w.city + " · " + w.min + "° / " + w.max + "°";
+    });
+  }
+
+  // ---------- pomodoro (corre en el iPad)
+  var pomo = { mode: "work", left: 0, running: false, end: 0 };
+  var actx = null;
+  function beep() {
+    try {
+      if (!actx) return;
+      for (var i = 0; i < 3; i++) {
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+        var t = actx.currentTime + i * 0.35;
+        g.gain.setValueAtTime(0.3, t); g.gain.setValueAtTime(0, t + 0.2);
+        o.start(t); o.stop(t + 0.25);
+      }
+    } catch (e) {}
+  }
+  function pomoReset(mode) {
+    pomo.mode = mode || "work";
+    pomo.left = (pomo.mode === "work" ? cfg.pomodoro.work : cfg.pomodoro["break"]) * 60;
+    pomo.running = false;
+    pomoDraw();
+  }
+  function pomoDraw() {
+    var l = Math.max(0, Math.round(pomo.left));
+    $("pomo-time").textContent = pad(Math.floor(l / 60)) + ":" + pad(l % 60);
+    $("pomo-lbl").textContent = pomo.mode === "work" ? "Foco" : "Descanso";
+    $("pomo").className = "card row " + (pomo.running ? pomo.mode : "");
+    $("pomo-go").innerHTML = sym(pomo.running ? "pause" : "play_arrow");
+    var total = (pomo.mode === "work" ? cfg.pomodoro.work : cfg.pomodoro["break"]) * 60;
+    $("pomo-fg").setAttribute("stroke-dashoffset", (169.6 * (1 - l / total)).toFixed(1));
+  }
+  function pomoTick() {
+    if (!pomo.running) return;
+    pomo.left = (pomo.end - Date.now()) / 1000;
+    if (pomo.left <= 0) {
+      beep();
+      toast(pomo.mode === "work" ? "¡Terminó el foco! Tomate un descanso ☕️" : "Se terminó el descanso. A enfocar 💪");
+      pomoReset(pomo.mode === "work" ? "break" : "work");
+      pomo.running = true; pomo.end = Date.now() + pomo.left * 1000;
+    }
+    pomoDraw();
+  }
+  $("pomo-go").onclick = function () {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    pomo.running = !pomo.running;
+    if (pomo.running) pomo.end = Date.now() + pomo.left * 1000;
+    pomoDraw();
+  };
+  $("pomo-reset").onclick = function () { pomoReset("work"); };
+
+  // ---------- arranque
+  var started = false;
+  function boot() {
+    api("GET", "/api/config", null, function (st, c) {
+      if (st !== 200 || !c) { setTimeout(boot, 3000); return; }
+      cfg = c;
+      document.title = c.title;
+      applyTheme();
+      var wl = c.widgets || ["clock", "calendar", "music", "pomodoro"];
+      $("stats-card").style.display = wl.indexOf("stats") >= 0 ? "" : "none";
+      $("pomo").style.display = wl.indexOf("pomodoro") >= 0 ? "" : "none";
+      $("pomo-reset").innerHTML = sym("restart_alt");
+      $("np-art").innerHTML = sym("music_note");
+      $("np-pp").onclick = function () { api("POST", "/api/media", { op: "playpause" }, function () { setTimeout(pollState, 500); }); };
+      try { page = parseInt(localStorage.getItem(PAGE_KEY), 10) || 0; } catch (e) { page = 0; }
+      if (page >= cfg.pages.length) page = 0;
+      renderTabs(); renderPage();
+      setTimeout(function () { if (pageType() === "buttons") renderGrid(); }, 400);
+      if (!started) {
+        started = true;
+        pomoReset("work");
+        tick(); setInterval(tick, 1000);
+        pollState(); setInterval(pollState, 3000);
+        pollWeather(); setInterval(pollWeather, 15 * 60000);
+        setInterval(pomoTick, 500);
+        window.addEventListener("resize", function () { if (cfg && pageType() === "buttons") renderGrid(); }, false);
+        if (cfg.calendar_on) { pollCal(); setInterval(pollCal, 60000); setInterval(drawCal, 15000); }
+      }
+    });
+  }
+  document.addEventListener("touchmove", function (e) {
+    var n = e.target;
+    while (n && n !== document.body) { if (n.id === "grid" || n.id === "side" || n.id === "tabs" || n.id === "panel") return; n = n.parentNode; }
+    e.preventDefault();
+  }, false);
+
+  if (!token) showPair(); else boot();
+})();
+</script>
+</body>
+</html>
