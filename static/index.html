@@ -160,6 +160,9 @@ body.google .btn.tone-green .ic { background: #e6f4ea; color: var(--green); }
 .check { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; color: var(--green); opacity: 0;
   -webkit-transition: opacity .2s; transition: opacity .2s; }
 .btn.ok .check { opacity: 1; }
+.btn.on .lb { font-weight: 600; }
+.btn.on { background: rgba(255,255,255,.16); }
+body.google .btn.on { background: var(--glass); box-shadow: inset 0 0 0 2px var(--accent); }
 
 /* pantalla de inicio (apps) */
 #grid.sb .btn { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 4px; }
@@ -503,8 +506,31 @@ body.google .join { background: var(--accent); }
       }
       el.childNodes[1].textContent = b.label || "";
       el.setAttribute("data-i", i);
+      if (b.toggle) el.setAttribute("data-toggle", b.toggle);
       bindPress(el);
       grid.appendChild(el);
+    }
+    drawToggles();
+  }
+
+  // ---------- interruptores: muestran el estado real de la Mac (mic apagado, pantalla dormida, etc.)
+  var toggles = {}, pendingUntil = {};
+  function drawToggles() {
+    if (!cfg || pageType() !== "buttons") return;
+    var btns = cfg.pages[page].buttons, els = $("grid").childNodes;
+    for (var i = 0; i < els.length; i++) {
+      var b = btns[i], el = els[i];
+      if (!b || !b.toggle) continue;
+      var on = !!toggles[b.toggle], look = on && b.on ? b.on : b;
+      var color = on ? ((b.on && b.on.color) || b.color || "blue") : (b.on ? "" : b.color);
+      var cls = "btn" + (color && color.charAt(0) !== "#" ? " tone-" + color : "") + (on ? " on" : "");
+      el.setAttribute("data-base", cls);
+      if (el.className.indexOf("down") < 0) el.className = cls;
+      var symName = look.symbol || b.symbol;
+      if (symName && S[symName] && el.getAttribute("data-sym") !== symName) {
+        el.firstChild.innerHTML = sym(symName); el.setAttribute("data-sym", symName);
+      }
+      el.childNodes[1].textContent = look.label || b.label || "";
     }
   }
 
@@ -539,10 +565,16 @@ body.google .join { background: var(--accent); }
   }
 
   function press(el, i) {
+    var b = cfg.pages[page].buttons[i], tg = b && b.toggle;
+    if (tg) { toggles[tg] = !toggles[tg]; pendingUntil[tg] = Date.now() + 2500; drawToggles(); }  // respuesta inmediata; después se confirma con el estado real
     api("POST", "/api/press", { page: page, index: i }, function (st, j) {
       var ok = st === 200 && j && j.ok, base = el.getAttribute("data-base") || "btn";
-      el.className = base + " " + (ok ? "ok" : "err");
-      setTimeout(function () { el.className = base; }, 700);
+      if (tg) {
+        if (!ok) { toggles[tg] = !toggles[tg]; drawToggles(); el.className = base + " err"; setTimeout(drawToggles, 700); }
+      } else {
+        el.className = base + " " + (ok ? "ok" : "err");
+        setTimeout(function () { el.className = el.getAttribute("data-base") || "btn"; }, 700);
+      }
       if (!ok) toast((j && j.error) || "Falló la acción");
       setTimeout(pollState, 400);
     });
@@ -857,6 +889,11 @@ body.google .join { background: var(--accent); }
       $("br-disk").style.width = (s.disk_pct_free || 0) + "%";
       $("st-mic").innerHTML = s.mic === null ? "–" : (s.mic === 0 ? '<span style="color:var(--red)">off</span>' : "on");
       clocks = s.clocks || [];
+      if (s.toggles) {
+        var nowMs = Date.now();
+        for (var k in s.toggles) if (!(pendingUntil[k] > nowMs)) toggles[k] = s.toggles[k];
+        drawToggles();
+      }
       if (!lastWorldN || lastWorldN < 0) tick();
     });
   }

@@ -224,14 +224,31 @@ def do_action(a):
         return code == 0, err
     if t == "shortcut":   # app Atajos de macOS
         code, _, err = run(["shortcuts", "run", a["name"]], timeout=120)
+        if code != 0 and "find" in (err or "").lower():
+            err = "No existe el atajo \"%s\" en la app Atajos de la Mac" % a["name"]
+        if code == 0 and a.get("toggle_state"):  # estado recordado por padito (ej. No molestar)
+            OPTIMISTIC[a["toggle_state"]] = not OPTIMISTIC.get(a["toggle_state"], False)
         return code == 0, err
+    if t == "display":    # apagar / prender la pantalla
+        if system_flags().get("asleep"):
+            return wake_display()
+        code, _, err = run(["pmset", "displaysleepnow"])
+        return code == 0, err
+    if t == "lock":       # bloquear; si ya está bloqueada, prende la pantalla para que aparezca el login
+        if system_flags().get("locked"):
+            ok, err = wake_display()
+            return ok, err
+        return keys({"key": "q", "modifiers": ["cmd", "ctrl"]})
+    if t == "meet":
+        return meet_toggle(a.get("op", "mic"))
+    if t == "zoom":
+        return zoom_toggle(a.get("op", "mic"))
     if t == "keys":
         return keys(a)
     if t == "screenshot":
         return screenshot(a.get("mode", "file"))
-    if t == "sleep_display":
-        code, _, err = run(["pmset", "displaysleepnow"])
-        return code == 0, err
+    if t == "sleep_display":  # compatibilidad con configs viejas
+        return do_action({"type": "display"})
     if t == "applescript":
         code, _, err = osa(a["script"])
         return code == 0, err
@@ -467,6 +484,146 @@ def open_claude_web(prompt):
     code, _, err = run(["open", "https://claude.ai/new?q=" + quote(prompt)])
     return code == 0, err
 
+
+# ---------------------------------------------------------------- interruptores (estado de la Mac)
+OPTIMISTIC = {"dnd": False}
+
+
+def system_flags():
+    """¿Pantalla dormida? ¿Sesión bloqueada?"""
+    js = ('ObjC.import("CoreGraphics");'
+          'var d = ObjC.deepUnwrap($.CGSessionCopyCurrentDictionary()) || {};'
+          'JSON.stringify({asleep: !!$.CGDisplayIsAsleep($.CGMainDisplayID()),'
+          ' locked: !!d.CGSSessionScreenIsLocked});')
+    code, out, _ = run(["osascript", "-l", "JavaScript", "-e", js], timeout=5)
+    try:
+        return json.loads(out) if code == 0 else {}
+    except ValueError:
+        return {}
+
+
+def wake_display():
+    # simula actividad del usuario: prende la pantalla (si está bloqueada, muestra el login)
+    try:
+        subprocess.Popen(["caffeinate", "-u", "-t", "3"])
+        return True, ""
+    except OSError as e:
+        return False, str(e)
+
+
+def run_in_tab(url_part, js):
+    """Ejecuta JavaScript en la primera pestaña cuyo URL contenga url_part (Chrome/Brave/Edge/Safari)."""
+    if not BROWSERS:
+        return None, "sin_pestaña"
+    parts = ['set res to "sin_pestaña"']
+    for b in BROWSERS:
+        run_js = ('do JavaScript "%s" in t' if b == "Safari" else 'execute t javascript "%s"') % js
+        parts.append(
+            'if res is "sin_pestaña" and application "%s" is running then\n'
+            ' tell application "%s"\n'
+            '  repeat with w in windows\n'
+            '   repeat with t in tabs of w\n'
+            '    if res is "sin_pestaña" and (URL of t) contains "%s" then\n'
+            '     try\n'
+            '      set res to %s\n'
+            '     on error e\n'
+            '      set res to "ERR:" & e\n'
+            '     end try\n'
+            '    end if\n'
+            '   end repeat\n'
+            '  end repeat\n'
+            ' end tell\n'
+            'end if' % (b, b, url_part, run_js))
+    parts.append("return res")
+    code, out, err = osa("\n".join(parts))
+    if code != 0:
+        return None, err
+    if out == "sin_pestaña":
+        return None, "sin_pestaña"
+    if out.startswith("ERR:"):
+        return None, JS_OFF_MSG if "JavaScript" in out else out[4:200]
+    return out, ""
+
+
+# En Meet, los botones de mic y cámara tienen data-is-muted; el de mic menciona "+ d" y el de cámara "+ e"
+MEET_JS = ("(function(){var els=[].slice.call(document.querySelectorAll('[data-is-muted]'));"
+           "function pick(k){for(var i=0;i<els.length;i++){var l=(els[i].getAttribute('aria-label')||'').toLowerCase();"
+           "if(l.indexOf('+ '+k+')')>=0||l.indexOf('+'+k+')')>=0)return els[i];}return null;}"
+           "var mic=pick('d')||els[0],cam=pick('e')||els[1];%s"
+           "return (mic?mic.getAttribute('data-is-muted'):'')+'|'+(cam?cam.getAttribute('data-is-muted'):'');})()")
+
+
+def meet_state():
+    out, err = run_in_tab("meet.google.com/", MEET_JS % "")
+    if not out or "|" not in out:
+        return {}
+    mic, cam = out.split("|", 1)
+    st = {}
+    if mic in ("true", "false"):
+        st["meet_mic_off"] = mic == "true"
+    if cam in ("true", "false"):
+        st["meet_cam_off"] = cam == "true"
+    return st
+
+
+def meet_toggle(op):
+    click = "if(mic)mic.click();" if op == "mic" else "if(cam)cam.click();"
+    out, err = run_in_tab("meet.google.com/", MEET_JS % click)
+    if out is None:
+        return False, "No hay ninguna reunión de Meet abierta en el navegador" if err == "sin_pestaña" else err
+    if out == "|":
+        return False, "No encontré los botones del Meet (¿ya entraste a la reunión?)"
+    return True, ""
+
+
+ZOOM_MENUS = ("Meeting", "Reunión")
+
+
+def zoom_state():
+    code, out, _ = run(["pgrep", "-x", "zoom.us"], timeout=3)
+    if code != 0:
+        return {}
+    for menu in ZOOM_MENUS:
+        code, out, _ = osa('tell application "System Events" to tell process "zoom.us" to '
+                           'get name of every menu item of menu 1 of menu bar item "%s" of menu bar 1' % menu)
+        if code == 0 and out:
+            low = out.lower()
+            st = {}
+            if "audio" in low:
+                st["zoom_mic_off"] = "unmute audio" in low or "reactivar audio" in low or "activar audio" in low
+            if "video" in low or "vídeo" in low:
+                st["zoom_cam_off"] = "start video" in low or "iniciar video" in low or "iniciar vídeo" in low
+            return st
+    return {}
+
+
+def zoom_toggle(op):
+    code, _, _ = run(["pgrep", "-x", "zoom.us"], timeout=3)
+    if code != 0:
+        return False, "Zoom no está abierto"
+    osa('tell application "zoom.us" to activate')
+    time.sleep(0.3)
+    return keys({"key": "a" if op == "mic" else "v", "modifiers": ["cmd", "shift"]})
+
+
+def toggle_states(data):
+    flags = system_flags()
+    t = {
+        "playing": bool(data.get("player") and data["player"].get("state") == "playing"),
+        "muted": bool(data.get("muted")),
+        "mic_off": data.get("mic") == 0,
+        "display_asleep": bool(flags.get("asleep")),
+        "locked": bool(flags.get("locked")),
+    }
+    t.update(OPTIMISTIC)
+    try:
+        t.update(meet_state())
+        t.update(zoom_state())
+    except Exception as ex:
+        print("  ✗ estado de reuniones: %s" % ex)
+    return t
+
+
 # ---------------------------------------------------------------- estado
 def player_script():
     parts = ['set np to ""']
@@ -664,6 +821,7 @@ def get_state():
     data["disk_pct_free"] = round(100 * du.free / du.total)
     data["battery"] = battery()
     data["clocks"] = clock_offsets()
+    data["toggles"] = toggle_states(data)
     STATE_CACHE.update(t=now, data=data)
     return data
 
@@ -769,7 +927,8 @@ class Handler(BaseHTTPRequestHandler):
                       "layout": p.get("layout") or ("springboard" if p.get("auto_apps") else "tiles"),
                       "buttons": [{"label": b.get("label", ""), "icon": b.get("icon", ""),
                                    "color": b.get("color", ""), "image": b.get("image"),
-                                   "symbol": b.get("symbol")}
+                                   "symbol": b.get("symbol"), "toggle": b.get("toggle"),
+                                   "on": b.get("on")}
                                   for b in p.get("buttons", [])]}
                      for p in effective_pages()]
             return self.send_json({"title": cfg.get("title", "padito"),

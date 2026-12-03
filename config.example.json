@@ -90,13 +90,18 @@
           }
         },
         {
-          "label": "Play / Pausa",
-          "symbol": "play_pause",
-          "icon": "⏯",
+          "label": "Reproducir",
+          "symbol": "play_arrow",
           "color": "blue",
           "action": {
             "type": "media",
             "op": "playpause"
+          },
+          "toggle": "playing",
+          "on": {
+            "label": "Sonando",
+            "symbol": "pause",
+            "color": "blue"
           }
         },
         {
@@ -109,12 +114,17 @@
           }
         },
         {
-          "label": "Mute",
-          "symbol": "volume_off",
-          "icon": "🔇",
+          "label": "Silenciar",
+          "symbol": "volume_up",
           "action": {
             "type": "volume",
             "op": "mute"
+          },
+          "toggle": "muted",
+          "on": {
+            "label": "Silenciado",
+            "symbol": "volume_off",
+            "color": "red"
           }
         },
         {
@@ -137,11 +147,15 @@
         },
         {
           "label": "Micrófono",
-          "symbol": "mic_off",
-          "icon": "🎙",
-          "color": "red",
+          "symbol": "mic",
           "action": {
             "type": "mic"
+          },
+          "toggle": "mic_off",
+          "on": {
+            "label": "Mic apagado",
+            "symbol": "mic_off",
+            "color": "red"
           }
         },
         {
@@ -179,22 +193,27 @@
         {
           "label": "Apagar pantalla",
           "symbol": "bedtime",
-          "icon": "🌙",
           "action": {
-            "type": "sleep_display"
+            "type": "display"
+          },
+          "toggle": "display_asleep",
+          "on": {
+            "label": "Prender pantalla",
+            "symbol": "light_mode",
+            "color": "yellow"
           }
         },
         {
           "label": "Bloquear",
-          "symbol": "lock",
-          "icon": "🔒",
+          "symbol": "lock_open",
           "action": {
-            "type": "keys",
-            "key": "q",
-            "modifiers": [
-              "cmd",
-              "ctrl"
-            ]
+            "type": "lock"
+          },
+          "toggle": "locked",
+          "on": {
+            "label": "Bloqueada",
+            "symbol": "lock",
+            "color": "yellow"
           }
         }
       ]
@@ -439,66 +458,73 @@
       "buttons": [
         {
           "label": "Meet: mic",
-          "symbol": "mic_off",
-          "icon": "🎤",
-          "color": "red",
+          "symbol": "mic",
           "action": {
-            "type": "keys",
-            "key": "d",
-            "modifiers": [
-              "cmd"
-            ]
+            "type": "meet",
+            "op": "mic"
+          },
+          "toggle": "meet_mic_off",
+          "on": {
+            "label": "Meet: mic apagado",
+            "symbol": "mic_off",
+            "color": "red"
           }
         },
         {
           "label": "Meet: cámara",
-          "symbol": "videocam_off",
-          "icon": "📷",
-          "color": "blue",
+          "symbol": "videocam",
           "action": {
-            "type": "keys",
-            "key": "e",
-            "modifiers": [
-              "cmd"
-            ]
+            "type": "meet",
+            "op": "cam"
+          },
+          "toggle": "meet_cam_off",
+          "on": {
+            "label": "Meet: cámara apagada",
+            "symbol": "videocam_off",
+            "color": "red"
           }
         },
         {
           "label": "Zoom: mic",
-          "symbol": "mic_off",
-          "icon": "🎤",
-          "color": "red",
+          "symbol": "mic",
           "action": {
-            "type": "keys",
-            "key": "a",
-            "modifiers": [
-              "cmd",
-              "shift"
-            ]
+            "type": "zoom",
+            "op": "mic"
+          },
+          "toggle": "zoom_mic_off",
+          "on": {
+            "label": "Zoom: mic apagado",
+            "symbol": "mic_off",
+            "color": "red"
           }
         },
         {
           "label": "Zoom: cámara",
-          "symbol": "videocam_off",
-          "icon": "📷",
-          "color": "blue",
+          "symbol": "videocam",
           "action": {
-            "type": "keys",
-            "key": "v",
-            "modifiers": [
-              "cmd",
-              "shift"
-            ]
+            "type": "zoom",
+            "op": "cam"
+          },
+          "toggle": "zoom_cam_off",
+          "on": {
+            "label": "Zoom: cámara apagada",
+            "symbol": "videocam_off",
+            "color": "red"
           }
         },
         {
           "label": "No molestar",
           "symbol": "do_not_disturb_on",
-          "icon": "🔕",
-          "color": "yellow",
           "action": {
             "type": "shortcut",
-            "name": "No molestar"
+            "name": "No molestar",
+            "toggle_state": "dnd"
+          },
+          "toggle": "dnd",
+          "on": {
+            "label": "No molestar activo",
+            "symbol": "do_not_disturb_on",
+            "color": "purple"
           }
         },
         {
