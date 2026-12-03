@@ -80,6 +80,8 @@ Cada botón tiene `label`, `symbol` o `icon`, `color` opcional y una `action`. L
 
 **Página automática de apps:** una página con `"auto_apps": true` lista todas las apps de tu Mac con sus íconos reales, primero las que usaste hace menos (se actualiza cada 10 min). Usá `"columns"` para cambiar la cantidad por fila y `"limit"` para mostrar solo las N primeras.
 
+**Pestañas:** cada página puede llevar `"symbol"` para elegir el ícono de su pestaña (si no, se elige uno según el tipo o el nombre).
+
 **Páginas especiales:** `"type": "agenda"`, `"type": "claude"` y `"type": "clipboard"` muestran esas pantallas en lugar de botones.
 
 **Confirmación:** para botones delicados (abrir una puerta, apagar algo), agregá `"confirm": "¿Abrir la puerta?"` y opcionalmente `"confirm_ok": "Abrir"`. Antes de ejecutar aparece una alerta estilo iOS.

@@ -924,6 +924,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/config":
             cfg = load_config()
             pages = [{"name": p.get("name", ""), "columns": p.get("columns"), "type": p.get("type", "buttons"),
+                      "symbol": p.get("symbol"),
                       "layout": p.get("layout") or ("springboard" if p.get("auto_apps") else "tiles"),
                       "buttons": [{"label": b.get("label", ""), "icon": b.get("icon", ""),
                                    "color": b.get("color", ""), "image": b.get("image"),

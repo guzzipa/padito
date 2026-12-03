@@ -112,12 +112,16 @@ body.google .ccslider .fill { background: var(--accent); }
 #pomo.work #pomo-go, #pomo.break #pomo-go { background: rgba(255,159,10,.22); color: var(--orange); }
 
 /* barra de pestañas flotante (iPadOS 18) */
-#tabs { margin-bottom: 14px; white-space: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; text-align: center; }
-#tabs-in { display: inline-block; padding: 4px; border-radius: 999px; background: var(--glass-strong);
+#tabs { margin-bottom: 14px; }
+#tabs-in { display: -webkit-box; display: -webkit-flex; display: flex; padding: 5px; border-radius: 22px; background: var(--glass-strong);
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shadow); }
-.tab { display: inline-block; padding: 8px 11px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted);
-  -webkit-transition: background .25s, color .25s; transition: background .25s, color .25s; }
-.tab.on { background: rgba(255,255,255,.16); color: var(--text); font-weight: 600; }
+.tab { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; text-align: center; padding: 8px 2px 7px; border-radius: 17px;
+  color: var(--muted); -webkit-transition: background .25s, color .25s; transition: background .25s, color .25s; }
+.tab svg { width: 26px; height: 26px; margin: 0 auto 3px; }
+.tab span { display: block; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab.on { background: rgba(255,255,255,.14); color: var(--text); }
+.tab.on svg { color: var(--accent); }
+.tab.on span { font-weight: 600; }
 body.google .tab.on { background: var(--accent-soft); color: var(--accent); }
 
 /* botones estilo Centro de Control */
@@ -477,15 +481,28 @@ body.google .join { background: var(--accent); }
   };
 
   // ---------- botones
+  // ícono de cada pestaña: el "symbol" de la página en config.json, o uno según su tipo/nombre
+  var PAGE_SYMBOLS = { agenda: "calendar_month", claude: "chat", clipboard: "content_copy" };
+  var NAME_SYMBOLS = [["princip", "home"], ["favor", "star"], ["app", "apps"], ["ventana", "view_column"],
+                      ["reunion", "videocam"], ["reunión", "videocam"], ["casa", "home"], ["música", "music_note"]];
+  function pageSymbol(p) {
+    if (p.symbol && S[p.symbol]) return p.symbol;
+    if (PAGE_SYMBOLS[p.type]) return PAGE_SYMBOLS[p.type];
+    var n = (p.name || "").toLowerCase();
+    for (var i = 0; i < NAME_SYMBOLS.length; i++) if (n.indexOf(NAME_SYMBOLS[i][0]) >= 0) return NAME_SYMBOLS[i][1];
+    return "grid_view";
+  }
   function renderTabs() {
     var tabs = $("tabs-in"); tabs.innerHTML = "";
     if (cfg.pages.length < 2) { $("tabs").style.display = "none"; return; }
     for (var i = 0; i < cfg.pages.length; i++) {
       var t = document.createElement("div");
       t.className = "tab" + (i === page ? " on" : "");
-      t.textContent = cfg.pages[i].name;
+      t.innerHTML = sym(pageSymbol(cfg.pages[i])) + "<span></span>";
+      t.lastChild.textContent = cfg.pages[i].name;
       t.setAttribute("data-i", i);
       t.onclick = function () {
+        if (parseInt(this.getAttribute("data-i"), 10) === page) return;
         page = parseInt(this.getAttribute("data-i"), 10);
         try { localStorage.setItem(PAGE_KEY, page); } catch (e) {}
         renderTabs(); renderPage();
