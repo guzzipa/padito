@@ -661,7 +661,24 @@ body.google .join { background: var(--accent); }
     var hh = Math.floor(m / 60), mm = m % 60;
     return "en " + hh + " h" + (mm ? " " + mm + " min" : "");
   }
+  // si cambia config.json en la Mac, el iPad se actualiza solo
+  var lastCfgText = "";
+  function refreshConfig() {
+    api("GET", "/api/config", null, function (st, c) {
+      if (st !== 200 || !c) return;
+      var txt = JSON.stringify(c);
+      if (txt === lastCfgText) return;
+      var hadCal = cfg && cfg.calendar_on;
+      lastCfgText = txt; cfg = c;
+      if (page >= cfg.pages.length) page = 0;
+      applyTheme(); renderTabs();
+      var t = pageType();
+      if (t !== "claude" && t !== "clipboard") renderPage();  // no borrar lo que estás escribiendo
+      if (cfg.calendar_on && !hadCal) pollCal();
+    });
+  }
   function pollCal() {
+    if (!cfg || !cfg.calendar_on) { $("cal").style.display = "none"; return; }
     api("GET", "/api/calendar", null, function (st, j) {
       if (st !== 200 || !j) return;
       calEvents = j.events || []; calErr = j.error;
@@ -1022,7 +1039,7 @@ body.google .join { background: var(--accent); }
   function boot() {
     api("GET", "/api/config", null, function (st, c) {
       if (st !== 200 || !c) { setTimeout(boot, 3000); return; }
-      cfg = c;
+      cfg = c; lastCfgText = JSON.stringify(c);
       document.title = c.title;
       applyTheme();
       var wl = c.widgets || ["clock", "calendar", "music", "pomodoro"];
@@ -1043,7 +1060,13 @@ body.google .join { background: var(--accent); }
         pollWeather(); setInterval(pollWeather, 15 * 60000);
         setInterval(pomoTick, 500);
         window.addEventListener("resize", function () { if (cfg && pageType() === "buttons") renderGrid(); }, false);
-        if (cfg.calendar_on) { pollCal(); setInterval(pollCal, 60000); setInterval(drawCal, 15000); }
+        pollCal(); setInterval(pollCal, 60000); setInterval(drawCal, 15000);
+        setInterval(refreshConfig, 30000);
+        // doble toque en el reloj = recargar todo (útil en la app de pantalla de inicio, que no tiene botón)
+        var lastTap = 0;
+        $("clock").addEventListener("touchend", function () {
+          var n = Date.now(); if (n - lastTap < 400) location.reload(); lastTap = n;
+        }, false);
       }
     });
   }
