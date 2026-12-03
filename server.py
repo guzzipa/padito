@@ -928,7 +928,8 @@ class Handler(BaseHTTPRequestHandler):
                       "buttons": [{"label": b.get("label", ""), "icon": b.get("icon", ""),
                                    "color": b.get("color", ""), "image": b.get("image"),
                                    "symbol": b.get("symbol"), "toggle": b.get("toggle"),
-                                   "on": b.get("on")}
+                                   "on": b.get("on"), "confirm": b.get("confirm"),
+                                   "confirm_ok": b.get("confirm_ok")}
                                   for b in p.get("buttons", [])]}
                      for p in effective_pages()]
             return self.send_json({"title": cfg.get("title", "padito"),

@@ -82,6 +82,10 @@ Cada botón tiene `label`, `symbol` o `icon`, `color` opcional y una `action`. L
 
 **Páginas especiales:** `"type": "agenda"`, `"type": "claude"` y `"type": "clipboard"` muestran esas pantallas en lugar de botones.
 
+**Confirmación:** para botones delicados (abrir una puerta, apagar algo), agregá `"confirm": "¿Abrir la puerta?"` y opcionalmente `"confirm_ok": "Abrir"`. Antes de ejecutar aparece una alerta estilo iOS.
+
+**Interruptores:** con `"toggle"` (`playing`, `muted`, `mic_off`, `display_asleep`, `locked`, `dnd`, `meet_mic_off`, `meet_cam_off`, `zoom_mic_off`, `zoom_cam_off`) el botón muestra el estado real en vez del tilde verde, y con `"on": {"label", "symbol", "color"}` definís cómo se ve cuando está activo.
+
 **Íconos:** cada botón puede llevar `"symbol"` con un ícono Material de Google (por ejemplo `mic_off`, `calendar_month`, `bedtime`; los disponibles están en `static/symbols.js`), una imagen o un emoji en `"icon"`. Con `"color"` en `blue`, `red`, `yellow` o `green`, el ícono va dentro de un fondo suave de ese color.
 
 Otras opciones: `columns` (botones por fila), `theme` (`ios` es oscuro, estilo iPadOS, y es el que viene por defecto; `google` es claro y cálido; `auto` usa google de 7 a 19 h e ios el resto del día), `widgets` (qué tarjetas mostrar a la izquierda: `clock`, `calendar`, `music`, `pomodoro`, `stats`), `weather` (ciudad y coordenadas), `clocks` (relojes mundiales con zona horaria), `pomodoro` (minutos de foco y de descanso). Podés agregar todas las páginas que quieras.

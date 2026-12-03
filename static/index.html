@@ -195,6 +195,24 @@ body.google #grid.sb .btn .lb { text-shadow: none; }
 #offline { position: fixed; top: 0; left: 0; right: 0; background: var(--orange); color: #000; text-align: center;
   padding: 6px; font-size: 13px; font-weight: 600; display: none; z-index: 8; }
 
+/* confirmación estilo alerta de iOS */
+#alert { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.45); display: none;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+#alert.show { display: -webkit-box; display: -webkit-flex; display: flex; }
+.abox { width: 300px; border-radius: 16px; overflow: hidden; text-align: center; background: rgba(44,44,46,.92);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); -webkit-animation: pop .22s ease-out; animation: pop .22s ease-out; }
+body.google .abox { background: #fff; }
+@-webkit-keyframes pop { from { -webkit-transform: scale(1.15); opacity: 0; } }
+@keyframes pop { from { transform: scale(1.15); opacity: 0; } }
+.at { font-size: 17px; font-weight: 600; padding: 20px 16px 4px; }
+.am { font-size: 13px; color: var(--muted); padding: 0 16px 18px; }
+.abtns { display: -webkit-box; display: -webkit-flex; display: flex; border-top: .5px solid var(--line); }
+.ab { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; padding: 13px; font-size: 17px; color: var(--accent); }
+.ab + .ab { border-left: .5px solid var(--line); }
+.ab.ok { font-weight: 600; }
+.ab:active { background: rgba(255,255,255,.08); }
+
 /* emparejamiento: teclado de código como el de desbloqueo */
 #pair { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--wall); background-color: var(--bg); display: none; text-align: center; padding-top: 7%; }
 #pair .lock { width: 30px; height: 30px; margin: 0 auto 10px; }
@@ -344,6 +362,8 @@ body.google .join { background: var(--accent); }
   <div id="pair-err"></div>
 </div>
 
+<div id="alert"><div class="abox"><div class="at" id="alert-t"></div><div class="am" id="alert-m"></div>
+  <div class="abtns"><div class="ab" id="alert-no">Cancelar</div><div class="ab ok" id="alert-ok">Confirmar</div></div></div></div>
 <div id="toast"><div class="row"><div class="ti" id="toast-i"></div><div class="grow" style="min-width:0">
   <div class="tt">padito<span>ahora</span></div><div class="tm" id="toast-m"></div></div></div></div>
 
@@ -564,7 +584,20 @@ body.google .join { background: var(--accent); }
     el.addEventListener("mouseup", up, false);
   }
 
+  function askConfirm(title, okLabel, cb) {
+    $("alert-t").textContent = title;
+    $("alert-m").textContent = "Se va a ejecutar en tu Mac";
+    $("alert-ok").textContent = okLabel || "Confirmar";
+    $("alert").className = "show";
+    $("alert-no").onclick = function () { $("alert").className = ""; };
+    $("alert-ok").onclick = function () { $("alert").className = ""; cb(); };
+  }
   function press(el, i) {
+    var b = cfg.pages[page].buttons[i];
+    if (b && b.confirm) { askConfirm(b.confirm, b.confirm_ok, function () { doPress(el, i); }); return; }
+    doPress(el, i);
+  }
+  function doPress(el, i) {
     var b = cfg.pages[page].buttons[i], tg = b && b.toggle;
     if (tg) { toggles[tg] = !toggles[tg]; pendingUntil[tg] = Date.now() + 2500; drawToggles(); }  // respuesta inmediata; después se confirma con el estado real
     api("POST", "/api/press", { page: page, index: i }, function (st, j) {
