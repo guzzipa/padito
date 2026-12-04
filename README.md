@@ -137,7 +137,7 @@ Ajustes del Sistema → General → Ítems de inicio → **+** → elegí `inici
 
 ## Limitaciones conocidas
 
-- La música se lee de las apps Spotify y Music, o de Spotify web / YouTube Music en Chrome, Brave, Edge o Safari (desde el título de la pestaña). La tapa del disco en el navegador requiere activar en Chrome: Ver → Desarrollador → Permitir JavaScript de eventos de Apple.
+- La música se lee de las apps Spotify y Music, o de Spotify web, YouTube Music o YouTube en Chrome, Brave, Edge o Safari (si hay varias pestañas, la que está sonando). La tapa del disco en el navegador requiere activar en Chrome: Ver → Desarrollador → Permitir JavaScript de eventos de Apple.
 - Play, siguiente y anterior usan las teclas multimedia del sistema cuando no hay una app de escritorio abierta.
 - Lo único que sale a internet: el clima (Open-Meteo, gratis, sin API key), tu calendario (el link .ics) y Claude cuando le preguntás.
 

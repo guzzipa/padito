@@ -648,124 +648,174 @@ def player_script():
 PLAYER_SCRIPT = player_script()
 
 BROWSERS = [b for b in ("Google Chrome", "Brave Browser", "Microsoft Edge", "Safari") if app_installed(b)]
-MUSIC_SITES = ("open.spotify.com", "music.youtube.com")
+MUSIC_SITES = ("open.spotify.com", "music.youtube.com", "youtube.com/watch")
 LAST_WEB_TRACK = {}
+SEP = "\x1f"
+
+# Lee el reproductor de la pestaña (Spotify web, YouTube Music o YouTube). Sin comillas dobles: va dentro de AppleScript.
+INFO_JS = ("(function(){var S=String.fromCharCode(31),h=location.hostname,v=document.querySelector('video');"
+           "function tx(q){var e=document.querySelector(q);return e?e.textContent.trim():'';}"
+           "if(h.indexOf('spotify')>=0){var b=document.querySelector('[data-testid=control-button-playpause]');"
+           "var i=document.querySelector('[data-testid=now-playing-widget] img');var l=b?(b.getAttribute('aria-label')||''):'';"
+           "return ['Spotify',b?(/paus/i.test(l)?'playing':'paused'):'',tx('[data-testid=context-item-info-title]'),"
+           "tx('[data-testid=context-item-info-artist]'),i?i.src:''].join(S);}"
+           "if(h.indexOf('music.youtube')>=0){var i2=document.querySelector('ytmusic-player-bar img');"
+           "return ['YouTube Music',v?(v.paused?'paused':'playing'):'',tx('ytmusic-player-bar .title'),"
+           "tx('ytmusic-player-bar .byline').split(String.fromCharCode(8226))[0].trim(),i2?i2.src:''].join(S);}"
+           "var id=(location.search.match(/[?&]v=([^&]+)/)||[])[1];"
+           "return ['YouTube',v?(v.paused?'paused':'playing'):'',tx('ytd-watch-metadata h1'),"
+           "tx('ytd-watch-metadata #channel-name a')||tx('#owner #channel-name a'),"
+           "id?'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg':''].join(S);})()")
 
 
-def browser_script():
-    js = ("(function(){var b=document.querySelector('[data-testid=control-button-playpause]');"
-          "var i=document.querySelector('[data-testid=now-playing-widget] img');"
-          "return (b?b.getAttribute('aria-label'):'')+'|'+(i?i.src:'');})()")
+def _tab_loop(body_per_tab):
+    """AppleScript que recorre las pestañas de música de cada navegador instalado y abierto."""
+    cond = " or ".join('(URL of t) contains "%s"' % site for site in MUSIC_SITES)
     parts = ['set out to ""']
     for b in BROWSERS:
         tab_title = "name" if b == "Safari" else "title"
-        cond = " or ".join('(URL of t) contains "%s"' % site for site in MUSIC_SITES)
-        run_js = ('do JavaScript "%s" in t' if b == "Safari" else 'execute t javascript "%s"') % js.replace('"', '\\"')
+        run_js = 'do JavaScript "%s" in t' if b == "Safari" else 'execute t javascript "%s"'
         parts.append(
-            'if out is "" and application "%s" is running then\n'
+            'if application "%s" is running then\n'
             ' tell application "%s"\n'
             '  repeat with w in windows\n'
             '   repeat with t in tabs of w\n'
-            '    if out is "" and (%s) then\n'
-            '     set extra to ""\n'
-            '     try\n'
-            '      set extra to %s\n'
-            '     end try\n'
-            '     set out to "%s" & linefeed & (URL of t) & linefeed & (%s of t) & linefeed & extra\n'
+            '    if (%s) then\n%s\n'
             '    end if\n'
             '   end repeat\n'
             '  end repeat\n'
             ' end tell\n'
-            'end if' % (b, b, cond, run_js, b, tab_title))
+            'end if' % (b, b, cond, body_per_tab(b, tab_title, run_js)))
     parts.append("return out")
     return "\n".join(parts)
+
+
+def browser_script():
+    def body(b, tab_title, run_js):
+        return ('     set extra to ""\n'
+                '     try\n'
+                '      set extra to ' + (run_js % INFO_JS) + '\n'
+                '     on error e\n'
+                '      set extra to "ERR:" & e\n'
+                '     end try\n'
+                '     set out to out & "%s" & (character id 30) & (URL of t) & (character id 30) & (%s of t) & '
+                '(character id 30) & extra & linefeed' % (b, tab_title))
+    return _tab_loop(body)
 
 
 BROWSER_SCRIPT = browser_script() if BROWSERS else None
 
 
-BUTTONS_JS = {
-    # Spotify web, después YouTube Music
-    "playpause": ["[data-testid=control-button-playpause]", "#play-pause-button"],
-    "next": ["[data-testid=control-button-skip-forward]", ".next-button"],
-    "previous": ["[data-testid=control-button-skip-back]", ".previous-button"],
+def browser_tabs():
+    """Lista de pestañas de música: (navegador, url, titulo, info_js | None si JS está desactivado)."""
+    if not BROWSER_SCRIPT:
+        return []
+    code, out, _ = osa(BROWSER_SCRIPT)
+    if code != 0 or not out:
+        return []
+    tabs = []
+    for line in out.split("\n"):
+        f = line.split("\x1e")
+        if len(f) < 4:
+            continue
+        browser, url, title, extra = f[0], f[1], f[2], "\x1e".join(f[3:])
+        info = extra.split(SEP) if SEP in extra and not extra.startswith("ERR:") else None
+        tabs.append((browser, url, title, info))
+    return tabs
+
+
+def _from_title(url, title):
+    """Si Chrome no deja ejecutar JavaScript, sacamos lo que se pueda del título de la pestaña."""
+    title = re.sub(r"^\(\d+\)\s*", "", title)  # "(4) Video - YouTube" → notificaciones de YouTube
+    if "spotify" in url:
+        if " • " in title:
+            t, a = title.split(" • ", 1)
+            return "Spotify", "playing", t, a, ""
+        return "Spotify", "", "", "", ""
+    if "music.youtube" in url:
+        title = re.sub(r"\s*[-–|]\s*YouTube Music\s*$", "", title)
+        t, _, a = title.partition(" • ")
+        return "YouTube Music", "", t, a, ""
+    title = re.sub(r"\s*-\s*YouTube\s*$", "", title)
+    m = re.search(r"[?&]v=([^&]+)", url)
+    return "YouTube", "", title, "", ("https://i.ytimg.com/vi/%s/mqdefault.jpg" % m.group(1)) if m else ""
+
+
+def browser_player():
+    """Lo que suena en el navegador. Si hay varias pestañas, gana la que está reproduciendo."""
+    tabs = browser_tabs()
+    if not tabs:
+        return None
+    items = []
+    for browser, url, title, info in tabs:
+        site, state, track, artist, art = (info + [""] * 5)[:5] if info else _from_title(url, title)
+        if site == "Spotify" and not track:
+            # Spotify en pausa puede no mostrar la canción: usamos la última que vimos
+            if LAST_WEB_TRACK.get("site") == "Spotify":
+                track, artist = LAST_WEB_TRACK["track"], LAST_WEB_TRACK["artist"]
+                art = art or LAST_WEB_TRACK.get("art", "")
+            elif " • " in title:
+                track, artist = title.split(" • ", 1)
+        if not track:
+            continue
+        items.append({"site": site, "browser": browser, "url": url, "state": state or "playing",
+                      "track": track, "artist": artist, "art": art if art.startswith("http") else None})
+    if not items:
+        return None
+    best = next((i for i in items if i["state"] == "playing"), items[0])
+    LAST_WEB_TRACK.update(site=best["site"], track=best["track"], artist=best["artist"],
+                          art=best["art"] or "", url=best["url"])
+    return {"app": "%s · %s" % (best["site"], best["browser"].replace("Google ", "")), "state": best["state"],
+            "track": best["track"], "artist": best["artist"], "art": best["art"], "url": best["url"]}
+
+
+# Controles: Spotify y YouTube Music por sus botones; YouTube con el video directamente
+CONTROL_JS = {
+    "playpause": ("(function(){var h=location.hostname,v=document.querySelector('video');"
+                  "if(h.indexOf('spotify')>=0){var b=document.querySelector('[data-testid=control-button-playpause]');if(b){b.click();return 'ok';}return 'nobtn';}"
+                  "if(h.indexOf('music.youtube')>=0){var c=document.querySelector('#play-pause-button');if(c){c.click();return 'ok';}}"
+                  "if(v){if(v.paused){v.play();}else{v.pause();}return 'ok';}return 'nobtn';})()"),
+    "next": ("(function(){var q=['[data-testid=control-button-skip-forward]','.next-button','.ytp-next-button'];"
+             "for(var i=0;i<q.length;i++){var b=document.querySelector(q[i]);if(b&&b.offsetParent!==null){b.click();return 'ok';}}"
+             "return 'nobtn';})()"),
+    "previous": ("(function(){var q=['[data-testid=control-button-skip-back]','.previous-button','.ytp-prev-button'];"
+                 "for(var i=0;i<q.length;i++){var b=document.querySelector(q[i]);if(b&&b.offsetParent!==null){b.click();return 'ok';}}"
+                 "var v=document.querySelector('video');if(v){v.currentTime=0;return 'ok';}return 'nobtn';})()"),
 }
-JS_OFF_MSG = ("Para controlar Spotify en Chrome, activá en Chrome: Ver → Desarrollador → "
+JS_OFF_MSG = ("Para controlar la música del navegador, activá en Chrome: Ver → Desarrollador → "
               "Permitir JavaScript de eventos de Apple")
 
 
 def browser_control(op):
-    """Aprieta play/pausa/siguiente dentro de la pestaña de música, sin cambiar de ventana."""
+    """Aprieta play/pausa/siguiente en la pestaña que está sonando (o la última que sonó), sin cambiar de ventana."""
     if not BROWSERS:
         return False, "sin_pestaña"
-    sels = BUTTONS_JS[op]
-    js = ("(function(){var s=%s;for(var i=0;i<s.length;i++){var b=document.querySelector(s[i]);"
-          "if(b){b.click();return 'ok';}}return 'nobtn';})()" % json.dumps(sels).replace('"', "'"))
-    cond = " or ".join('(URL of t) contains "%s"' % site for site in MUSIC_SITES)
-    parts = ['set res to "sin_pestaña"']
-    for b in BROWSERS:
-        run_js = ('do JavaScript "%s" in t' if b == "Safari" else 'execute t javascript "%s"') % js
-        parts.append(
-            'if res is "sin_pestaña" and application "%s" is running then\n'
-            ' tell application "%s"\n'
-            '  repeat with w in windows\n'
-            '   repeat with t in tabs of w\n'
-            '    if res is "sin_pestaña" and (%s) then\n'
-            '     try\n'
-            '      set res to %s\n'
-            '     on error e\n'
-            '      set res to "ERR:" & e\n'
-            '     end try\n'
-            '    end if\n'
-            '   end repeat\n'
-            '  end repeat\n'
-            ' end tell\n'
-            'end if' % (b, b, cond, run_js))
-    parts.append("return res")
-    code, out, err = osa("\n".join(parts))
+    target = browser_player()
+    if not target:
+        return False, "sin_pestaña"
+    url = target["url"].replace('"', '\\"')
+    js = CONTROL_JS[op]
+
+    def body(b, tab_title, run_js):
+        return ('     if out is "" and (URL of t) is "%s" then\n'
+                '      try\n'
+                '       set out to ' % url + (run_js % js) + '\n'
+                '      on error e\n'
+                '       set out to "ERR:" & e\n'
+                '      end try\n'
+                '     end if')
+    code, out, err = osa(_tab_loop(body))
     if code != 0:
         return False, err
     if out == "ok":
         return True, ""
-    if out == "sin_pestaña":
+    if out == "":
         return False, "sin_pestaña"
-    if "JavaScript" in out or "Apple Events" in out or "Apple" in out:
+    if "JavaScript" in out or "Apple" in out:
         return False, JS_OFF_MSG
     if out == "nobtn":
-        return False, "No encontré el botón del reproductor en la pestaña"
+        return False, "No encontré el control del reproductor en la pestaña"
     return False, out.replace("ERR:", "")[:200]
-
-
-def browser_player():
-    """Lee lo que suena en Spotify web / YouTube Music desde el título de la pestaña."""
-    if not BROWSER_SCRIPT:
-        return None
-    code, out, _ = osa(BROWSER_SCRIPT)
-    if code != 0 or not out:
-        return None
-    f = (out.split("\n") + ["", "", "", ""])[:4]
-    browser, url, title, extra = f
-    site = "Spotify" if "spotify" in url else "YouTube Music"
-    state, art = "", ""
-    if "|" in extra:  # solo si Chrome tiene activado "Permitir JavaScript desde Apple Events"
-        label, art = extra.split("|", 1)
-        state = "playing" if label.lower() in ("pause", "pausar") else ("paused" if label else "")
-    title = re.sub(r"\s*[-–|]\s*YouTube Music\s*$", "", title)
-    if " • " in title:
-        track, artist = title.split(" • ", 1)
-        same = LAST_WEB_TRACK.get("track") == track
-        LAST_WEB_TRACK.update(track=track, artist=artist,
-                              art=art or (LAST_WEB_TRACK.get("art") if same else None))
-        if not state:
-            state = "playing"
-    elif LAST_WEB_TRACK and "spotify" in url:
-        # Spotify saca la canción del título cuando está en pausa
-        track, artist = LAST_WEB_TRACK["track"], LAST_WEB_TRACK["artist"]
-        state = state or "paused"
-    else:
-        return None
-    return {"app": "%s · %s" % (site, browser.replace("Google ", "")), "state": state,
-            "track": track, "artist": artist, "art": art if art.startswith("http") else LAST_WEB_TRACK.get("art")}
 
 
 def battery():
