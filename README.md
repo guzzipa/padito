@@ -116,7 +116,7 @@ Si Claude Code no está en una ruta estándar, poné la ruta en `claude` → `cl
 
 ## Aprobar permisos de Claude Code desde el iPad ✅
 
-Cuando Claude Code (en la Terminal) necesita permiso para correr un comando, editar un archivo o usar una herramienta, el pedido aparece en la pestaña **Permisos** del iPad, con **Permitir** y **Denegar**. El iPad te avisa con un banner y un globito rojo en la pestaña.
+Cuando Claude Code (en la Terminal) necesita permiso para correr un comando, editar un archivo o usar una herramienta, el pedido aparece en la pestaña **Claude** del iPad, abajo de todo, con **Permitir** y **Denegar**. El iPad te avisa con un banner (tocalo para ir directo) y un globito rojo en la pestaña.
 
 Para activarlo, una sola vez:
 

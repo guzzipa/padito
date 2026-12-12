@@ -230,10 +230,6 @@
       "type": "claude"
     },
     {
-      "name": "Permisos",
-      "type": "approvals"
-    },
-    {
       "name": "Compartir",
       "type": "clipboard"
     },

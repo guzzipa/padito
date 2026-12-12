@@ -314,7 +314,7 @@ body.google .join { background: var(--accent); }
   #wx, #stats-card { display: none !important; }
 }
 </style>
-<script src="/static/symbols.js"></script>
+<script src="/static/symbols.js?v=20261212"></script>
 </head>
 <body class="ios">
 <div id="offline">Sin conexión con la Mac. Reintentando…</div>
@@ -526,7 +526,7 @@ body.google .join { background: var(--accent); }
       t.className = "tab" + (i === page ? " on" : "");
       t.innerHTML = sym(pageSymbol(cfg.pages[i])) + "<span></span>";
       t.lastChild.textContent = cfg.pages[i].name;
-      if (cfg.pages[i].type === "approvals" && approvals.length)
+      if (i === approvalsPageIndex() && approvals.length)
         t.innerHTML += '<b class="badge-n">' + approvals.length + "</b>";
       t.setAttribute("data-i", i);
       t.onclick = function () {
@@ -695,12 +695,13 @@ body.google .join { background: var(--accent); }
   var approvals = [], approvalsSeen = {};
   var TOOL_SYM = { Bash: "terminal", Edit: "edit_note", MultiEdit: "edit_note", Write: "description", NotebookEdit: "edit_note",
                    Read: "description", WebFetch: "public", WebSearch: "search", ExitPlanMode: "map" };
-  function approvalsPageIndex() {
+  function approvalsPageIndex() {  // los permisos se muestran en la pestaña Claude (o en una página "approvals" propia)
     for (var i = 0; i < cfg.pages.length; i++) if (cfg.pages[i].type === "approvals") return i;
+    for (var j = 0; j < cfg.pages.length; j++) if (cfg.pages[j].type === "claude") return j;
     return -1;
   }
   function pollApprovals() {
-    if (!cfg || approvalsPageIndex() < 0) return;
+    if (!cfg) return;
     api("GET", "/api/approvals", null, function (st, j) {
       if (st !== 200 || !j) return;
       var before = approvals.length, fresh = null;
@@ -708,12 +709,16 @@ body.google .join { background: var(--accent); }
       for (var i = 0; i < approvals.length; i++) {
         if (!approvalsSeen[approvals[i].id]) { approvalsSeen[approvals[i].id] = true; fresh = approvals[i]; }
       }
-      if (fresh && pageType() !== "approvals") {
+      if (fresh) {
         toast("Claude Code pide permiso: " + fresh.title + " · tocá para ver");
-        $("toast").onclick = function () { goToPage(approvalsPageIndex()); $("toast").className = ""; };
+        $("toast").onclick = function () {
+          $("toast").className = "";
+          if (page !== approvalsPageIndex()) goToPage(approvalsPageIndex());
+          var box = $("claude-appr"); if (box && box.scrollIntoView) box.scrollIntoView(true);
+        };
       }
       if (before !== approvals.length || fresh) renderTabs();
-      if (pageType() === "approvals") renderApprovals();
+      if (pageType() === "approvals" || pageType() === "claude") renderApprovals();
     });
   }
   function goToPage(i) {
@@ -724,7 +729,10 @@ body.google .join { background: var(--accent); }
   }
   function mmss(s) { return Math.floor(s / 60) + ":" + pad(s % 60); }
   function renderApprovals() {
-    var panel = $("panel");
+    // en la pestaña Claude van en su propia caja, abajo de todo; en una página "approvals", ocupan todo el panel
+    var panel = $("claude-appr") || $("panel");
+    var inClaude = panel.id === "claude-appr";
+    var put = function (html) { panel.innerHTML = html; };
     // no redibujar si no cambió nada (para no cortar el scroll), solo actualizar los segundos
     var sig = approvals.map(function (a) { return a.id; }).join(",");
     if (panel.getAttribute("data-sig") === sig && sig) {
@@ -736,11 +744,12 @@ body.google .join { background: var(--accent); }
     }
     panel.setAttribute("data-sig", sig);
     if (!approvals.length) {
-      h('<div class="empty-ok">' + sym("task_alt") + '<div style="font-size:19px;font-weight:600;color:var(--text)">Nada pendiente</div>' +
+      if (inClaude) { put(""); return; }
+      put('<div class="empty-ok">' + sym("task_alt") + '<div style="font-size:19px;font-weight:600;color:var(--text)">Nada pendiente</div>' +
         '<div style="margin-top:6px">Cuando Claude Code necesite tu permiso, aparece acá y te aviso arriba.</div></div>');
       return;
     }
-    var html = '<div class="ptitle">Claude Code necesita tu permiso</div>';
+    var html = '<div class="ptitle">Claude Code necesita tu permiso (' + approvals.length + ')</div>';
     for (var i = 0; i < approvals.length; i++) {
       var a = approvals[i];
       html += '<div class="card appr" id="ap-' + a.id + '"><div class="row appr-h"><div class="appr-ic">' +
@@ -754,7 +763,7 @@ body.google .join { background: var(--accent); }
         '<button class="pbtn allow" data-id="' + a.id + '" data-d="allow">Permitir</button></div>' +
         '<div class="appr-mac" data-id="' + a.id + '">Responder en la Mac</div></div>';
     }
-    h(html);
+    put(html);
     var macs = panel.getElementsByClassName("appr-mac");
     for (var m = 0; m < macs.length; m++) macs[m].onclick = function () { answer(this.getAttribute("data-id"), "mac"); };
     var bs = panel.getElementsByTagName("button");
@@ -903,7 +912,9 @@ body.google .join { background: var(--accent); }
       '<div class="section" id="cans-card" style="display:none"><div class="ptitle">Respuesta</div><div class="card pad">' +
       '<div class="answer sel" id="cans"></div><div id="cans-btns">' +
       '<button class="pbtn blue" id="c2mac">Copiar a la Mac</button><button class="pbtn tonal" id="c2ipad">Copiar acá</button>' +
-      '<button class="pbtn" id="cclr">Limpiar</button></div></div></div>');
+      '<button class="pbtn" id="cclr">Limpiar</button></div></div></div>' +
+      '<div class="section" id="claude-appr"></div>');
+    renderApprovals();
     $("cq").value = lastPrompt;
     if (lastAnswer) showAnswer(lastAnswer);
     $("cask").onclick = function () { askClaude(null, "ipad"); };
