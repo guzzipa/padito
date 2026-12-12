@@ -114,6 +114,25 @@ Los **atajos** usan lo que tengas copiado en la Mac (`{clipboard}`) o lo que esc
 
 Si Claude Code no está en una ruta estándar, poné la ruta en `claude` → `cli_path`.
 
+## Aprobar permisos de Claude Code desde el iPad ✅
+
+Cuando Claude Code (en la Terminal) necesita permiso para correr un comando, editar un archivo o usar una herramienta, el pedido aparece en la pestaña **Permisos** del iPad, con **Permitir** y **Denegar**. El iPad te avisa con un banner y un globito rojo en la pestaña.
+
+Para activarlo, una sola vez:
+
+```bash
+python3 hooks/instalar_hook_claude.py
+```
+
+Eso agrega un hook `PermissionRequest` en `~/.claude/settings.json`, sin tocar el resto de tu configuración y guardando una copia antes. Para sacarlo: `python3 hooks/instalar_hook_claude.py --quitar`. Las sesiones de Claude Code que ya estaban abiertas lo toman al reiniciarlas.
+
+Cómo se comporta:
+- Si el iPad **no está mostrando padito** (pantalla apagada, otra app), no espera nada: Claude Code te pregunta en la Terminal como siempre.
+- Si padito está apagado, también pregunta en la Terminal.
+- Si no respondés en el iPad, después de 90 segundos (`approvals.timeout` en `config.json`) vuelve a preguntar en la Terminal.
+- **Responder en la Mac** suelta el pedido a la Terminal en el acto.
+- Solo el hook de tu propia Mac (con una clave guardada en `.hook_token`) puede crear pedidos, y solo un iPad emparejado puede responderlos.
+
 ## Compartir (portapapeles) 📋
 
 - **Del iPad a la Mac:** pegá o escribí texto y tocá "Mandar a la Mac". Queda copiado, listo para ⌘V.
@@ -137,7 +156,7 @@ Ajustes del Sistema → General → Ítems de inicio → **+** → elegí `inici
 
 ## Limitaciones conocidas
 
-- La música se lee de las apps Spotify y Music, o de Spotify web, YouTube Music o YouTube en Chrome, Brave, Edge o Safari (si hay varias pestañas, la que está sonando). La tapa del disco en el navegador requiere activar en Chrome: Ver → Desarrollador → Permitir JavaScript de eventos de Apple.
+- La música se lee de las apps Spotify y Music, o de Spotify web / YouTube Music en Chrome, Brave, Edge o Safari (desde el título de la pestaña). La tapa del disco en el navegador requiere activar en Chrome: Ver → Desarrollador → Permitir JavaScript de eventos de Apple.
 - Play, siguiente y anterior usan las teclas multimedia del sistema cuando no hay una app de escritorio abierta.
 - Lo único que sale a internet: el clima (Open-Meteo, gratis, sin API key), tu calendario (el link .ics) y Claude cuando le preguntás.
 

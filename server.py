@@ -488,6 +488,73 @@ def open_claude_web(prompt):
 # ---------------------------------------------------------------- interruptores (estado de la Mac)
 OPTIMISTIC = {"dnd": False}
 
+# ---------------------------------------------------------------- aprobaciones de Claude Code
+HOOK_TOKEN_PATH = os.path.join(ROOT, ".hook_token")
+APPROVALS = {}            # id -> {"id", "tool", "title", "detail", "project", "created", "expires", "decision"}
+APPROVALS_COND = threading.Condition()
+IPAD_SEEN = {"t": 0}      # última vez que un iPad con padito abierto preguntó por aprobaciones
+
+
+def hook_token():
+    if not os.path.exists(HOOK_TOKEN_PATH):
+        with open(HOOK_TOKEN_PATH, "w") as f:
+            f.write(secrets.token_urlsafe(24))
+        os.chmod(HOOK_TOKEN_PATH, 0o600)
+    with open(HOOK_TOKEN_PATH) as f:
+        return f.read().strip()
+
+
+def describe_request(tool, inp):
+    """Título y detalle legibles para la tarjeta del iPad."""
+    inp = inp if isinstance(inp, dict) else {}
+    short = lambda v, n=400: (str(v) if len(str(v)) <= n else str(v)[:n] + "…")
+    home = os.path.expanduser("~")
+    path = lambda p: str(p).replace(home, "~")
+    if tool == "Bash":
+        return "Ejecutar un comando", short(inp.get("command", "")), inp.get("description", "")
+    if tool in ("Edit", "MultiEdit"):
+        return "Editar un archivo", path(inp.get("file_path", "")), ""
+    if tool == "Write":
+        return "Crear o reescribir un archivo", path(inp.get("file_path", "")), ""
+    if tool == "NotebookEdit":
+        return "Editar un notebook", path(inp.get("notebook_path", "")), ""
+    if tool == "Read":
+        return "Leer un archivo", path(inp.get("file_path", "")), ""
+    if tool == "WebFetch":
+        return "Abrir una página web", short(inp.get("url", ""), 200), short(inp.get("prompt", ""), 160)
+    if tool == "WebSearch":
+        return "Buscar en la web", short(inp.get("query", ""), 200), ""
+    if tool == "ExitPlanMode":
+        return "Aprobar el plan y empezar a trabajar", short(inp.get("plan", ""), 600), ""
+    if tool.startswith("mcp__"):
+        parts = tool.split("__")
+        server = parts[1] if len(parts) > 1 else ""
+        name = parts[2] if len(parts) > 2 else tool
+        return "Usar %s · %s" % (server.replace("_", " "), name.replace("_", " ")), short(json.dumps(inp, ensure_ascii=False), 300), ""
+    return "Usar la herramienta %s" % tool, short(json.dumps(inp, ensure_ascii=False), 300), ""
+
+
+def wait_for_decision(req, timeout):
+    """Crea la tarjeta para el iPad y espera la respuesta. None = nadie respondió."""
+    tool = req.get("tool_name", "?")
+    title, detail, note = describe_request(tool, req.get("tool_input"))
+    aid = secrets.token_hex(6)
+    now = time.time()
+    item = {"id": aid, "tool": tool, "title": title, "detail": detail, "note": note,
+            "project": os.path.basename(req.get("cwd") or "") or "",
+            "created": now, "expires": now + timeout, "decision": None}
+    with APPROVALS_COND:
+        APPROVALS[aid] = item
+        APPROVALS_COND.notify_all()
+    print("  ? Claude Code pide permiso: %s — %s" % (title, detail[:80]))
+    deadline = now + timeout
+    with APPROVALS_COND:
+        while item["decision"] is None and time.time() < deadline:
+            APPROVALS_COND.wait(timeout=min(1.0, max(0.05, deadline - time.time())))
+        APPROVALS.pop(aid, None)
+        APPROVALS_COND.notify_all()
+    return item["decision"]
+
 
 def system_flags():
     """¿Pantalla dormida? ¿Sesión bloqueada?"""
@@ -920,7 +987,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 300000:
+        if n > 5000000:
             return {}
         try:
             return json.loads(self.rfile.read(n) or b"{}")
@@ -998,6 +1065,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(get_weather())
         if path == "/api/calendar":
             return self.send_json(get_calendar())
+        if path == "/api/approvals":
+            now = time.time()
+            IPAD_SEEN["t"] = now
+            with APPROVALS_COND:
+                items = [dict(i, seconds_left=max(0, int(i["expires"] - now)))
+                         for i in sorted(APPROVALS.values(), key=lambda x: x["created"])]
+            return self.send_json({"items": items})
         if path == "/api/clipboard":
             has_img = clip_get_image()
             return self.send_json({"text": clip_get_text()[:20000], "image": has_img})
@@ -1037,6 +1111,18 @@ class Handler(BaseHTTPRequestHandler):
             FAILED[ip] = [0, time.time() + 60] if tries >= 5 else [tries, 0]
             return self.send_json({"error": "PIN incorrecto"}, 403)
 
+        if path == "/api/hook/permission":
+            # Lo llama el hook de Claude Code desde esta misma Mac, nunca el iPad
+            if ip not in ("127.0.0.1", "::1") or not secrets.compare_digest(
+                    self.headers.get("X-Hook-Token", ""), hook_token()):
+                return self.send_json({"error": "no autorizado"}, 401)
+            req = self.body()
+            if time.time() - IPAD_SEEN["t"] > 8:
+                # el iPad no está mostrando padito: que Claude Code pregunte en la Mac sin esperar
+                return self.send_json({"decision": None})
+            timeout = int((load_config().get("approvals") or {}).get("timeout", 90))
+            decision = wait_for_decision(req, timeout)
+            return self.send_json({"decision": decision})
         if not self.authed():
             return self.send_json({"error": "no autorizado"}, 401)
         if path == "/api/upload":
@@ -1049,6 +1135,19 @@ class Handler(BaseHTTPRequestHandler):
             print("  ⇣ Recibí %s" % p)
             return self.send_json({"ok": True, "path": p.replace(os.path.expanduser("~"), "~")})
         data = self.body()
+        if path == "/api/approvals":
+            aid, decision = str(data.get("id", "")), data.get("decision")
+            if decision not in ("allow", "deny", "mac"):
+                return self.send_json({"error": "decisión inválida"}, 400)
+            with APPROVALS_COND:
+                item = APPROVALS.get(aid)
+                if not item:
+                    return self.send_json({"ok": False, "error": "Ese pedido ya no está (se respondió o venció)"})
+                item["decision"] = decision
+                APPROVALS_COND.notify_all()
+            print("  %s: %s" % ({"allow": "✓ Permitido desde el iPad", "deny": "✗ Denegado desde el iPad",
+                                 "mac": "→ Se responde en la Mac"}[decision], item["title"]))
+            return self.send_json({"ok": True})
         if path == "/api/media":
             ok, err = media(str(data.get("op", "")))
             STATE_CACHE["t"] = 0
@@ -1100,7 +1199,8 @@ def main():
         print("  Creé config.json a partir de config.example.json: editalo a gusto.")
     load_config()  # falla temprano si el JSON está roto
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    threading.Thread(target=get_apps, daemon=True).start()  # escanea apps e íconos en segundo plano
+    threading.Thread(target=get_apps, daemon=True).start()
+    hook_token()  # escanea apps e íconos en segundo plano
     ip = lan_ip()
     print("\n  padito corriendo 🎛")
     print("  En el iPad abrí:  http://%s:%d" % (ip, PORT))

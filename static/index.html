@@ -199,6 +199,31 @@ body.google #grid.sb .btn .lb { text-shadow: none; }
 #offline { position: fixed; top: 0; left: 0; right: 0; background: var(--orange); color: #000; text-align: center;
   padding: 6px; font-size: 13px; font-weight: 600; display: none; z-index: 8; }
 
+/* aprobaciones de Claude Code */
+.tab { position: relative; }
+.badge-n { position: absolute; top: 3px; left: 50%; margin-left: 6px; min-width: 20px; height: 20px; border-radius: 10px;
+  background: var(--red); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; padding: 0 6px; }
+.appr { border-radius: 20px !important; padding: 18px 18px 16px !important; margin-bottom: 14px; }
+.appr-h { margin-bottom: 12px; }
+.appr-ic { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(180deg, #ff9f6b, #d97757); color: #fff;
+  padding: 10px; margin-right: 12px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.appr-t { font-size: 18px; font-weight: 600; }
+.appr-p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.appr-d { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 15px; line-height: 1.45; white-space: pre-wrap; word-break: break-all;
+  background: rgba(0,0,0,.35); border-radius: 12px; padding: 12px 14px; max-height: 240px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+body.google .appr-d { background: var(--fill); }
+.appr-n { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.appr-b { margin-top: 14px; }
+.appr-b .pbtn { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; margin: 0; padding: 16px; font-size: 18px; border-radius: 14px; }
+.appr-b .pbtn + .pbtn { margin-left: 12px; }
+.pbtn.deny { background: rgba(255,69,58,.18); color: var(--red); }
+.pbtn.allow { background: var(--green); color: #fff; }
+.appr-time { font-size: 13px; color: var(--muted); margin-left: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.appr.gone { opacity: 0; -webkit-transform: scale(.96); transform: scale(.96); -webkit-transition: all .3s; transition: all .3s; }
+.appr-mac { text-align: center; color: var(--accent); font-size: 15px; padding: 12px 0 0; }
+.empty-ok { text-align: center; padding: 60px 20px; color: var(--muted); }
+.empty-ok svg { width: 56px; height: 56px; margin: 0 auto 12px; color: var(--green); }
+
 /* confirmación estilo alerta de iOS */
 #alert { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.45); display: none;
   -webkit-box-align: center; -webkit-align-items: center; align-items: center;
@@ -419,6 +444,7 @@ body.google .join { background: var(--accent); }
 
   function toast(msg) {
     var t = $("toast");
+    t.onclick = null;
     $("toast-i").innerHTML = sym("desktop_windows");
     $("toast-m").textContent = msg; t.className = "show";
     clearTimeout(toast._t);
@@ -482,7 +508,7 @@ body.google .join { background: var(--accent); }
 
   // ---------- botones
   // ícono de cada pestaña: el "symbol" de la página en config.json, o uno según su tipo/nombre
-  var PAGE_SYMBOLS = { agenda: "calendar_month", claude: "chat", clipboard: "content_copy" };
+  var PAGE_SYMBOLS = { agenda: "calendar_month", claude: "chat", clipboard: "content_copy", approvals: "verified_user" };
   var NAME_SYMBOLS = [["princip", "home"], ["favor", "star"], ["app", "apps"], ["ventana", "view_column"],
                       ["reunion", "videocam"], ["reunión", "videocam"], ["casa", "home"], ["música", "music_note"]];
   function pageSymbol(p) {
@@ -500,6 +526,8 @@ body.google .join { background: var(--accent); }
       t.className = "tab" + (i === page ? " on" : "");
       t.innerHTML = sym(pageSymbol(cfg.pages[i])) + "<span></span>";
       t.lastChild.textContent = cfg.pages[i].name;
+      if (cfg.pages[i].type === "approvals" && approvals.length)
+        t.innerHTML += '<b class="badge-n">' + approvals.length + "</b>";
       t.setAttribute("data-i", i);
       t.onclick = function () {
         if (parseInt(this.getAttribute("data-i"), 10) === page) return;
@@ -641,6 +669,7 @@ body.google .join { background: var(--accent); }
     else if (t === "agenda") renderAgenda();
     else if (t === "claude") renderClaude();
     else if (t === "clipboard") renderClipboard();
+    else if (t === "approvals") { $("panel").removeAttribute("data-sig"); renderApprovals(); }
   }
   function h(html) { $("panel").innerHTML = html; }
   function copyHere(text) {
@@ -659,6 +688,87 @@ body.google .join { background: var(--accent); }
       else toast((j && j.error) || "No pude mandarlo");
       if (cb) cb();
     });
+  }
+
+
+  // ---------- aprobaciones de Claude Code
+  var approvals = [], approvalsSeen = {};
+  var TOOL_SYM = { Bash: "terminal", Edit: "edit_note", MultiEdit: "edit_note", Write: "description", NotebookEdit: "edit_note",
+                   Read: "description", WebFetch: "public", WebSearch: "search", ExitPlanMode: "map" };
+  function approvalsPageIndex() {
+    for (var i = 0; i < cfg.pages.length; i++) if (cfg.pages[i].type === "approvals") return i;
+    return -1;
+  }
+  function pollApprovals() {
+    if (!cfg || approvalsPageIndex() < 0) return;
+    api("GET", "/api/approvals", null, function (st, j) {
+      if (st !== 200 || !j) return;
+      var before = approvals.length, fresh = null;
+      approvals = j.items || [];
+      for (var i = 0; i < approvals.length; i++) {
+        if (!approvalsSeen[approvals[i].id]) { approvalsSeen[approvals[i].id] = true; fresh = approvals[i]; }
+      }
+      if (fresh && pageType() !== "approvals") {
+        toast("Claude Code pide permiso: " + fresh.title + " · tocá para ver");
+        $("toast").onclick = function () { goToPage(approvalsPageIndex()); $("toast").className = ""; };
+      }
+      if (before !== approvals.length || fresh) renderTabs();
+      if (pageType() === "approvals") renderApprovals();
+    });
+  }
+  function goToPage(i) {
+    if (i < 0) return;
+    page = i;
+    try { localStorage.setItem(PAGE_KEY, page); } catch (e) {}
+    renderTabs(); renderPage();
+  }
+  function mmss(s) { return Math.floor(s / 60) + ":" + pad(s % 60); }
+  function renderApprovals() {
+    var panel = $("panel");
+    // no redibujar si no cambió nada (para no cortar el scroll), solo actualizar los segundos
+    var sig = approvals.map(function (a) { return a.id; }).join(",");
+    if (panel.getAttribute("data-sig") === sig && sig) {
+      for (var k = 0; k < approvals.length; k++) {
+        var el = $("at-" + approvals[k].id);
+        if (el) el.textContent = "Vence en " + mmss(approvals[k].seconds_left);
+      }
+      return;
+    }
+    panel.setAttribute("data-sig", sig);
+    if (!approvals.length) {
+      h('<div class="empty-ok">' + sym("task_alt") + '<div style="font-size:19px;font-weight:600;color:var(--text)">Nada pendiente</div>' +
+        '<div style="margin-top:6px">Cuando Claude Code necesite tu permiso, aparece acá y te aviso arriba.</div></div>');
+      return;
+    }
+    var html = '<div class="ptitle">Claude Code necesita tu permiso</div>';
+    for (var i = 0; i < approvals.length; i++) {
+      var a = approvals[i];
+      html += '<div class="card appr" id="ap-' + a.id + '"><div class="row appr-h"><div class="appr-ic">' +
+        sym(TOOL_SYM[a.tool] || (a.tool.indexOf("mcp__") === 0 ? "extension" : "smart_toy")) + '</div>' +
+        '<div class="grow" style="min-width:0"><div class="appr-t">' + esc(a.title) + '</div><div class="appr-p">' +
+        esc((a.project ? a.project + " · " : "") + a.tool) + '</div></div><div class="appr-time" id="at-' + a.id + '">Vence en ' +
+        mmss(a.seconds_left) + '</div></div>' +
+        (a.detail ? '<div class="appr-d sel">' + esc(a.detail) + "</div>" : "") +
+        (a.note ? '<div class="appr-n">' + esc(a.note) + "</div>" : "") +
+        '<div class="row appr-b"><button class="pbtn deny" data-id="' + a.id + '" data-d="deny">Denegar</button>' +
+        '<button class="pbtn allow" data-id="' + a.id + '" data-d="allow">Permitir</button></div>' +
+        '<div class="appr-mac" data-id="' + a.id + '">Responder en la Mac</div></div>';
+    }
+    h(html);
+    var macs = panel.getElementsByClassName("appr-mac");
+    for (var m = 0; m < macs.length; m++) macs[m].onclick = function () { answer(this.getAttribute("data-id"), "mac"); };
+    var bs = panel.getElementsByTagName("button");
+    for (var b = 0; b < bs.length; b++) bs[b].onclick = function () { answer(this.getAttribute("data-id"), this.getAttribute("data-d")); };
+  }
+  function answer(id, d) {
+    {
+      var card = $("ap-" + id); if (card) card.className += " gone";
+      api("POST", "/api/approvals", { id: id, decision: d }, function (st, j) {
+        if (!(st === 200 && j && j.ok)) toast((j && j.error) || "No se pudo enviar la respuesta");
+        else toast(d === "allow" ? "Permitido ✓" : (d === "deny" ? "Denegado" : "Respondelo en la Terminal de la Mac"));
+        setTimeout(pollApprovals, 300);
+      });
+    }
   }
 
   // ---------- calendario
@@ -1079,6 +1189,7 @@ body.google .join { background: var(--accent); }
         window.addEventListener("resize", function () { if (cfg && pageType() === "buttons") renderGrid(); }, false);
         pollCal(); setInterval(pollCal, 60000); setInterval(drawCal, 15000);
         setInterval(refreshConfig, 30000);
+        pollApprovals(); setInterval(pollApprovals, 2000);
         // doble toque en el reloj = recargar todo (útil en la app de pantalla de inicio, que no tiene botón)
         var lastTap = 0;
         $("clock").addEventListener("touchend", function () {

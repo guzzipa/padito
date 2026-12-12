@@ -76,6 +76,9 @@
     "work": 25,
     "break": 5
   },
+  "approvals": {
+    "timeout": 90
+  },
   "pages": [
     {
       "name": "Principal",
@@ -225,6 +228,10 @@
     {
       "name": "Claude",
       "type": "claude"
+    },
+    {
+      "name": "Permisos",
+      "type": "approvals"
     },
     {
       "name": "Compartir",

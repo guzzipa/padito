@@ -2,6 +2,7 @@
 config.json
 # Dispositivos emparejados e íconos generados
 .tokens
+.hook_token
 .icons/
 __pycache__/
 .DS_Store
